@@ -8,9 +8,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
-/* Layout: écran unique plein cadre avec trois vues (Affichage coureurs, Arrivées bénévole, Résultats).
-   Affichage: temps de la boucle en très grand, boucle en cours dessous. Arrivées: saisie du dossard en haut, grille 1-150 dessous.
-   Thème sombre assumé (extérieur / salle). Le rouge ne prend tout l'écran que sur la vue Affichage. */
+/* Layout: deux pages dans un seul fichier.
+   #affichage = écran des coureurs, rien d'autre que le temps de la boucle, la boucle en cours et le temps de course.
+   #backroom  = poste de l'organisateur: barre fixe (temps, boucle, démarrer/pause), puis onglets Arrivées / Résultats / Réglages.
+   Thème sombre assumé (extérieur / salle). Le rouge ne prend tout l'écran que sur l'affichage coureurs. */
 :root {
   --bg: #0c1117;
   --bg-red: #3b0b10;
@@ -31,8 +32,11 @@
   --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
 }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
+  margin: 0;
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-body);
@@ -41,55 +45,24 @@ body {
   transition: background .6s ease;
 }
 body[data-phase="red"], body[data-phase="final"] { background: var(--bg-red); }
-* { box-sizing: border-box; }
 
-.app {
-  height: 100%;
-  max-width: 1100px;
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-block: 12px;
-}
-header { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.app { height: 100%; max-width: 1100px; margin-inline: auto; display: flex; flex-direction: column; padding-block: 12px; }
+.view { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 h1 { font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; letter-spacing: .14em; text-transform: uppercase; margin: 0; color: var(--muted); }
 h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; letter-spacing: .1em; text-transform: uppercase; margin: 6px 0 0; color: var(--muted); }
-.status { font-size: .85rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.hright { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-.tabs { display: flex; gap: 4px; }
-.tab {
-  min-height: 40px; padding: 0 14px; border-radius: 8px; background: transparent; border: 1px solid transparent;
-  color: var(--muted); font-size: .85rem; letter-spacing: .08em; text-transform: uppercase;
-}
-.tab:hover { background: var(--panel); }
-.tab[aria-pressed="true"] { color: var(--fg); border-color: var(--line); background: var(--panel); }
-body[data-phase="red"] .tab[aria-pressed="true"], body[data-phase="final"] .tab[aria-pressed="true"] { background: var(--panel-red); border-color: var(--line-red); }
-
-.pill { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-.pill.ok { color: var(--go); border-color: var(--go); }
-.pill.warn { color: var(--alert); border-color: var(--alert); }
-.pill.bad { color: var(--bad); border-color: var(--bad); }
-
-.view { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-
+/* ---------- Affichage coureurs ---------- */
 .banner {
-  min-height: 3.2rem; flex: none;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 6px;
-  font-family: var(--font-display); font-weight: 700;
-  font-size: clamp(1.3rem, 5vw, 2.2rem);
-  letter-spacing: .08em; text-transform: uppercase; text-align: center;
-  padding: 6px 12px; color: var(--muted);
-  background: transparent; border: 1px solid transparent;
+  min-height: 3.2rem; flex: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 6px; font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(1.3rem, 5vw, 2.4rem); letter-spacing: .08em; text-transform: uppercase; text-align: center;
+  padding: 6px 12px; color: var(--muted); background: transparent; border: 1px solid transparent;
 }
 body[data-phase="red"] .banner { color: var(--digits-red); border-color: var(--line-red); }
 body[data-phase="final"] .banner { background: var(--alert); color: var(--alert-ink); }
 body[data-phase="final"]:not([data-paused="true"]) .banner { animation: blink 1s steps(2, jump-none) infinite; }
 body[data-phase="done"] .banner { background: var(--fg); color: var(--bg); }
 @keyframes blink { 50% { opacity: .55; } }
-
 .clock { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .time {
   font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums;
@@ -98,62 +71,71 @@ body[data-phase="done"] .banner { background: var(--fg); color: var(--bg); }
 }
 body[data-phase="red"] .time, body[data-phase="final"] .time { color: var(--digits-red); }
 .sub { margin-top: 8px; color: var(--muted); font-size: 1rem; letter-spacing: .06em; text-transform: uppercase; }
-
 .lapbox {
   flex: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   min-width: 0; transition: background .6s ease, border-color .6s ease;
 }
 body[data-phase="red"] .lapbox, body[data-phase="final"] .lapbox { background: var(--panel-red); border-color: var(--line-red); }
-.lapcount .label { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.lapcount .label, .lapbox .label { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .lapcount .n { font-family: var(--font-display); font-weight: 700; font-size: clamp(3.5rem, 14vw, 7rem); line-height: .95; font-variant-numeric: tabular-nums; }
 .lapcount .of { font-size: .4em; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
-.splits { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 1rem; line-height: 1.7; text-align: right; }
-.splits b { color: var(--fg); font-weight: 600; }
+.elapsed { text-align: right; }
+.elapsed .v { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.2rem, 8vw, 4rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.dfoot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; color: var(--muted); font-size: .9rem; }
+.ghost { min-height: 36px; padding: 0 12px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; background: transparent; border-color: transparent; color: var(--muted); }
+.ghost:hover { background: var(--panel); border-color: var(--line); color: var(--fg); }
+
+/* ---------- Backroom ---------- */
+.bhead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.btnlink {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--fg); text-decoration: none; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 600;
+}
+.btnlink:hover { background: #1c2632; }
+.bar {
+  flex: none; position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px;
+}
+.mini-time { font-family: var(--font-display); font-weight: 700; font-size: 3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.mini-time.warn { color: var(--digits-red); }
+.mini-sub { color: var(--muted); font-size: .95rem; letter-spacing: .06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.bar .info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.status { font-size: .85rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.pill { align-self: flex-start; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--go); border-color: var(--go); }
+.pill.warn { color: var(--alert); border-color: var(--alert); }
+.pill.bad { color: var(--bad); border-color: var(--bad); }
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin-left: auto; }
+.controls .start { min-width: 9.5rem; min-height: 52px; background: var(--fg); color: var(--bg); border-color: var(--fg); font-size: 1.1rem; text-transform: uppercase; }
+.controls .start:hover { background: #fff; }
+.controls .start[data-running="true"] { background: transparent; color: var(--fg); }
+.controls button:not(.start) { min-height: 52px; }
+
+.tabs { flex: none; display: flex; gap: 4px; flex-wrap: wrap; }
+.tab { min-height: 42px; padding: 0 16px; border-radius: 8px; background: transparent; border: 1px solid transparent; color: var(--muted); font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; }
+.tab:hover { background: var(--panel); }
+.tab[aria-pressed="true"] { color: var(--fg); border-color: var(--line); background: var(--panel); }
+.pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 button {
-  font: inherit; cursor: pointer; color: var(--fg);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-  padding: 0 18px; min-height: 48px; font-weight: 600; letter-spacing: .04em;
-  transition: background .15s ease, transform .05s ease;
+  font: inherit; cursor: pointer; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 0 18px; min-height: 48px; font-weight: 600; letter-spacing: .04em; transition: background .15s ease, transform .05s ease;
 }
 button:hover { background: #1c2632; }
 button:active { transform: scale(.98); }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--alert); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--alert); outline-offset: 2px; }
 button:disabled { opacity: .45; cursor: default; }
+.ghost:hover:not(:disabled) { background: var(--panel); }
 
-.controls { flex: none; display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
-.controls .start { flex: 2 1 160px; background: var(--fg); color: var(--bg); border-color: var(--fg); font-size: 1.15rem; text-transform: uppercase; min-height: 52px; }
-.controls .start:hover { background: #fff; }
-.controls .start[data-running="true"] { background: transparent; color: var(--fg); }
-.controls button:not(.start) { flex: 1 1 100px; min-height: 52px; }
-
-details { flex: none; color: var(--muted); font-size: .95rem; }
-summary { cursor: pointer; padding: 6px 0; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; }
-.settings { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 8px 0 4px; align-items: end; }
-.field { display: flex; flex-direction: column; gap: 4px; }
-.field label { font-size: .8rem; color: var(--muted); }
-input[type="number"], input[type="text"] {
-  font: inherit; width: 6.5rem; min-height: 44px; padding: 0 10px;
-  background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px;
-  font-variant-numeric: tabular-nums;
-}
-input:disabled { opacity: .5; }
-.check { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--fg); }
-.check input { width: 20px; height: 20px; accent-color: var(--go); }
-.hint { flex-basis: 100%; font-size: .85rem; color: var(--muted); margin: 0; }
-
-/* Vue Arrivées */
-.mini { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px; }
-.mini-time { font-family: var(--font-display); font-weight: 700; font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.mini-time.warn { color: var(--digits-red); }
-.mini-sub { margin-left: 12px; color: var(--muted); font-size: .95rem; letter-spacing: .06em; text-transform: uppercase; }
-.notice { flex: none; margin: 0; padding: 10px 14px; border: 1px solid var(--alert); color: var(--alert); border-radius: 8px; font-size: .95rem; }
-.entry { flex: none; display: flex; gap: 10px; }
+.notice { margin: 0; padding: 10px 14px; border: 1px solid var(--alert); color: var(--alert); border-radius: 8px; font-size: .95rem; }
+.cols { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 20px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.entry { display: flex; gap: 10px; }
 .entry input { flex: 1 1 auto; width: auto; min-width: 0; min-height: 64px; font-family: var(--font-display); font-size: 2.4rem; font-weight: 700; text-align: center; letter-spacing: .06em; }
 .entry .go { flex: 0 0 auto; min-height: 64px; background: var(--go); color: var(--go-ink); border-color: var(--go); font-family: var(--font-display); font-size: 1.5rem; text-transform: uppercase; padding-inline: 22px; }
 .entry .go:hover { background: #5be8ad; }
-.msg { flex: none; min-height: 2.6rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 1.05rem; color: var(--muted); }
+.msg { min-height: 2.6rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 1.05rem; color: var(--muted); }
 .msg.ok { color: var(--go); }
 .msg.warn { color: var(--alert); }
 .msg.bad { color: var(--bad); }
@@ -170,10 +152,9 @@ input:disabled { opacity: .5; }
 .legend { margin: 6px 0 0; font-size: .85rem; color: var(--muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Vue Résultats */
-.rbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .rbar .info { flex: 1 1 14rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; flex: none; }
+.scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: .95rem; }
 th, td { padding: 8px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 600; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
@@ -181,12 +162,26 @@ th:first-child, td:first-child { text-align: left; position: sticky; left: 0; ba
 td.wrapc, th.wrapc { white-space: normal; text-align: left; min-width: 13rem; }
 td.none { color: var(--muted); }
 #exText { width: 100%; max-width: 100%; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospace; padding: 8px; }
-.fallback { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.fallback { display: flex; flex-direction: column; gap: 8px; }
 
-@media (max-width: 560px) {
-  .splits { text-align: left; }
+.settings { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: .8rem; color: var(--muted); }
+input[type="number"], input[type="text"] {
+  font: inherit; width: 7rem; min-height: 46px; padding: 0 10px; background: var(--panel); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 8px; font-variant-numeric: tabular-nums;
+}
+input:disabled { opacity: .5; }
+.check { display: flex; align-items: center; gap: 8px; min-height: 46px; color: var(--fg); }
+.check input { width: 20px; height: 20px; accent-color: var(--go); }
+.hint { flex-basis: 100%; font-size: .9rem; color: var(--muted); margin: 0; max-width: 62ch; }
+
+@media (max-width: 800px) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .elapsed { text-align: left; }
   .lapbox { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .tab { padding: 0 10px; }
+  .controls { margin-left: 0; width: 100%; }
+  .controls .start { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   body, .time, .lapbox { transition: none; }
@@ -195,46 +190,108 @@ td.none { color: var(--muted); }
 </style>
 </head>
 <body>
-
 <div class="app">
-  <header>
-    <h1>Chrono Course</h1>
-    <nav class="tabs" aria-label="Vues">
-      <button type="button" class="tab" data-view="affichage" aria-pressed="true">Affichage</button>
-      <button type="button" class="tab" data-view="arrivees" aria-pressed="false">Arrivées</button>
-      <button type="button" class="tab" data-view="resultats" aria-pressed="false">Résultats</button>
-    </nav>
-    <div class="hright">
-      <span class="pill" id="syncPill" hidden></span>
-      <div class="status" id="status" aria-live="polite">Prêt</div>
-    </div>
-  </header>
 
   <!-- ============ AFFICHAGE COUREURS ============ -->
   <main class="view" id="v-affichage">
     <div class="banner" id="banner" role="status" aria-live="assertive"></div>
-
     <section class="clock" aria-label="Temps restant dans la boucle">
       <div class="time" id="time">1:00:00</div>
       <div class="sub">Temps restant dans la boucle</div>
     </section>
-
     <section class="lapbox" aria-label="Boucle en cours">
       <div class="lapcount">
         <div class="label">Boucle en cours</div>
         <div class="n"><span id="laps">1</span><span class="of" id="of"> / 24</span></div>
       </div>
-      <div class="splits" id="splits"></div>
+      <div class="elapsed">
+        <div class="label">Temps de course</div>
+        <div class="v" id="elapsed">0:00</div>
+      </div>
     </section>
+    <footer class="dfoot">
+      <span id="soundHint"></span>
+      <button class="ghost" id="fs" type="button">Plein écran</button>
+    </footer>
+  </main>
 
-    <div class="controls" id="controls">
-      <button class="start" id="start" type="button" data-running="false">Démarrer</button>
-      <button id="reset" type="button">Remettre à zéro</button>
-      <button id="fs" type="button">Plein écran</button>
+  <!-- ============ BACKROOM ============ -->
+  <div class="view" id="v-backroom" hidden>
+    <div class="bhead">
+      <h1>Chrono Course · Backroom</h1>
+      <a class="btnlink" id="openDisplay" href="#affichage" target="_blank" rel="noopener">Ouvrir l'affichage coureurs</a>
     </div>
 
-    <details>
-      <summary>Réglages</summary>
+    <section class="bar" aria-label="Course">
+      <div>
+        <div class="mini-time" id="mTime">1:00:00</div>
+        <div class="mini-sub" id="mLap">Course non démarrée</div>
+      </div>
+      <div class="info">
+        <span class="status" id="status" aria-live="polite">Prêt</span>
+        <span class="mini-sub" id="mCount"></span>
+        <span class="pill" id="syncPill"></span>
+      </div>
+      <div class="controls" id="controls">
+        <button class="start" id="start" type="button" data-running="false">Démarrer</button>
+        <button id="reset" type="button">Remettre à zéro</button>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Sections du backroom">
+      <button type="button" class="tab" data-tab="arrivees" aria-pressed="true">Arrivées</button>
+      <button type="button" class="tab" data-tab="resultats" aria-pressed="false">Résultats</button>
+      <button type="button" class="tab" data-tab="reglages" aria-pressed="false">Réglages</button>
+    </nav>
+
+    <!-- Arrivées -->
+    <section class="pane" id="b-arrivees">
+      <p class="notice" id="aNotice" hidden></p>
+      <div class="cols">
+        <div class="col">
+          <form class="entry" id="bibForm" autocomplete="off">
+            <label class="sr" for="bib">Numéro de dossard</label>
+            <input id="bib" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="Dossard" enterkeyhint="done">
+            <button class="go" id="bibGo" type="submit">Valider</button>
+          </form>
+          <div class="msg" id="msg" role="status" aria-live="polite"></div>
+          <div>
+            <h2>Dernières arrivées</h2>
+            <ul class="recent" id="recent"></ul>
+          </div>
+        </div>
+        <div>
+          <h2>Boucle <span id="gLap">1</span> · <span id="gCount">0</span> / <span id="gTot">150</span> arrivés</h2>
+          <div class="grid" id="grid"></div>
+          <p class="legend">Vert : arrivé dans cette boucle. Grisé : pas arrivé à la boucle précédente. Toucher un dossard l'enregistre.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Résultats -->
+    <section class="pane" id="b-resultats" hidden>
+      <div class="rbar">
+        <div class="info" id="rInfo"></div>
+        <button type="button" id="exList">Exporter la liste (CSV)</button>
+        <button type="button" id="exWide">Exporter le tableau (CSV)</button>
+      </div>
+      <div class="fallback" id="exFallback" hidden>
+        <label class="sr" for="exText">Contenu du fichier CSV</label>
+        <textarea id="exText" readonly rows="8"></textarea>
+        <div><button type="button" id="exCopy">Copier le texte</button></div>
+      </div>
+      <h2>Par boucle</h2>
+      <div class="scroll"><table id="tLaps"></table></div>
+      <h2>Par dossard</h2>
+      <div class="field">
+        <label for="rFilter">Filtrer par dossard</label>
+        <input id="rFilter" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="ex. 12">
+      </div>
+      <div class="scroll"><table id="tBibs"></table></div>
+    </section>
+
+    <!-- Réglages -->
+    <section class="pane" id="b-reglages" hidden>
       <div class="settings">
         <div class="field">
           <label for="dur">Durée d'une boucle (min)</label>
@@ -256,84 +313,40 @@ td.none { color: var(--muted); }
           <label for="alertAt">Son + message sur les dernières (min)</label>
           <input id="alertAt" type="number" min="1" max="60" step="1" value="3">
         </div>
-        <label class="check"><input id="sound" type="checkbox" checked> Son activé (cet appareil)</label>
-        <button id="test" type="button">Tester le son</button>
+        <label class="check"><input id="sound" type="checkbox" checked> Son activé sur l'affichage</label>
+        <button id="test" type="button">Tester le son de l'affichage</button>
+        <p class="hint" id="testMsg"></p>
         <p class="hint" id="settingsHint">La durée d'une boucle est verrouillée une fois la course lancée. Le nombre de boucles peut être changé en cours de route.</p>
       </div>
-    </details>
-  </main>
-
-  <!-- ============ ARRIVÉES (BÉNÉVOLE) ============ -->
-  <main class="view" id="v-arrivees" hidden>
-    <section class="mini" aria-label="Boucle en cours">
-      <div><span class="mini-time" id="mTime">1:00:00</span><span class="mini-sub" id="mLap">Boucle 1</span></div>
-      <div class="mini-sub" id="mCount"></div>
     </section>
-    <p class="notice" id="aNotice" hidden></p>
-    <form class="entry" id="bibForm" autocomplete="off">
-      <label class="sr" for="bib">Numéro de dossard</label>
-      <input id="bib" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="Dossard" enterkeyhint="done">
-      <button class="go" id="bibGo" type="submit">Valider</button>
-    </form>
-    <div class="msg" id="msg" role="status" aria-live="polite"></div>
-    <section>
-      <h2>Dernières arrivées</h2>
-      <ul class="recent" id="recent"></ul>
-    </section>
-    <section>
-      <h2>Boucle <span id="gLap">1</span> · <span id="gCount">0</span> / <span id="gTot">150</span> arrivés</h2>
-      <div class="grid" id="grid"></div>
-      <p class="legend">Vert : arrivé dans cette boucle. Grisé : pas arrivé à la boucle précédente. Toucher un dossard l'enregistre.</p>
-    </section>
-  </main>
-
-  <!-- ============ RÉSULTATS ============ -->
-  <main class="view" id="v-resultats" hidden>
-    <div class="rbar">
-      <div class="info" id="rInfo"></div>
-      <button type="button" id="exList">Exporter la liste (CSV)</button>
-      <button type="button" id="exWide">Exporter le tableau (CSV)</button>
-    </div>
-    <div class="fallback" id="exFallback" hidden>
-      <label class="sr" for="exText">Contenu du fichier CSV</label>
-      <textarea id="exText" readonly rows="8"></textarea>
-      <div><button type="button" id="exCopy">Copier le texte</button></div>
-    </div>
-    <h2>Par boucle</h2>
-    <div class="scroll"><table id="tLaps"></table></div>
-    <h2>Par dossard</h2>
-    <div class="field">
-      <label for="rFilter">Filtrer par dossard</label>
-      <input id="rFilter" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="ex. 12">
-    </div>
-    <div class="scroll"><table id="tBibs"></table></div>
-  </main>
+  </div>
 </div>
 
 <script>
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var KEY_RACE = 'chronoCourse.v2.race', KEY_ENT = 'chronoCourse.v2.entries.', KEY_SND = 'chronoCourse.v2.sound';
-  var GRACE = 20000; // un dossard saisi dans les 20 s après le début d'une boucle compte pour la boucle précédente si elle manque
+  var KEY_RACE = 'chronoCourse.v2.race', KEY_ENT = 'chronoCourse.v2.entries.', KEY_CMD = 'chronoCourse.v2.cmd';
+  var GRACE = 20000; // un dossard saisi dans les 20 s après le début d'une boucle compte pour la boucle précédente s'il y manque
   var DEF = { id: null, started: false, running: false, finished: false, t0: 0, pausedElapsed: 0,
-              L: 3600000, loops: 24, redAt: 10, alertAt: 3, bibs: 150, rev: 0 };
+              L: 3600000, loops: 24, redAt: 10, alertAt: 3, bibs: 150, sound: true, rev: 0 };
 
   var el = {};
-  ['time', 'banner', 'status', 'laps', 'of', 'splits', 'start', 'reset', 'fs', 'controls', 'dur', 'loops', 'bibs', 'redAt', 'alertAt',
-   'sound', 'test', 'settingsHint', 'syncPill', 'mTime', 'mLap', 'mCount', 'aNotice', 'bibForm', 'bib', 'bibGo', 'msg', 'recent',
-   'gLap', 'gCount', 'gTot', 'grid', 'rInfo', 'exList', 'exWide', 'exFallback', 'exText', 'exCopy', 'tLaps', 'tBibs', 'rFilter']
+  ['time', 'banner', 'status', 'laps', 'of', 'elapsed', 'start', 'reset', 'fs', 'controls', 'dur', 'loops', 'bibs', 'redAt', 'alertAt',
+   'sound', 'test', 'testMsg', 'settingsHint', 'soundHint', 'openDisplay', 'syncPill', 'mTime', 'mLap', 'mCount', 'aNotice', 'bibForm', 'bib', 'bibGo',
+   'msg', 'recent', 'gLap', 'gCount', 'gTot', 'grid', 'rInfo', 'exList', 'exWide', 'exFallback', 'exText', 'exCopy', 'tLaps', 'tBibs', 'rFilter']
     .forEach(function (id) { el[id] = $(id); });
-  var views = { affichage: $('v-affichage'), arrivees: $('v-arrivees'), resultats: $('v-resultats') };
+  var modes = { affichage: $('v-affichage'), backroom: $('v-backroom') };
+  var panes = { arrivees: $('b-arrivees'), resultats: $('b-resultats'), reglages: $('b-reglages') };
 
   /* ---------- état ---------- */
-  var R = Object.assign({}, DEF);          // état de course (local ou reçu du pilote)
+  var R = Object.assign({}, DEF);          // état de course (local ou reçu de la base partagée)
   var entries = {};                        // arrivées saisies/modifiées sur cet appareil: "tour:dossard" -> {lap,bib,t,at,u,v,by}
   var remote = {};                         // arrivées reçues de la base partagée
   var entVer = 0, mCache = null, mVer = -1;
   var db = null, user = null, dl = null, me = { id: null };
   var canCtl = true, writeBlocked = false;
-  var view = 'affichage';
+  var mode = 'affichage', tab = 'arrivees', forceSound = false;
   var lastSec = null, resetArmed = null, pauseArmed = null;
   var audio = null, wakeLock = null, worker = null;
   var racePushedRev = 0, racePushing = false;
@@ -371,6 +384,7 @@ td.none { color: var(--muted); }
     var rem = done ? 0 : l - (E - idx * l);
     return { E: E, idx: idx, rem: rem, done: done, n: n, l: l, total: total };
   }
+  function currentLap(c) { return R.started ? (c.done ? c.n : c.idx + 1) : 1; }
 
   /* ---------- course: écriture locale + base partagée ---------- */
   function newId() { return 'r' + Date.now().toString(36); }
@@ -427,8 +441,11 @@ td.none { color: var(--muted); }
   }
   function active(lap, bib) { var e = M()[lap + ':' + bib]; return e && !e.v ? e : null; }
   function timeInLap(e) { return Math.max(0, (e.t - (e.lap - 1) * R.L) / 1000); }
-  function currentLap(c) { return R.started ? (c.done ? c.n : c.idx + 1) : 1; }
-
+  function countLap(lap) {
+    var m = M(), n = 0;
+    for (var k in m) { var e = m[k]; if (e.lap === lap && !e.v) n++; }
+    return n;
+  }
   function logArrival(bib) {
     if (!R.started || !R.id) return { err: "La course n'a pas démarré." };
     if (!(bib >= 1 && bib <= R.bibs)) return { err: 'Dossard ' + bib + ' hors liste (1 à ' + R.bibs + ').' };
@@ -449,14 +466,14 @@ td.none { color: var(--muted); }
     persistEntries(); kickSync();
   }
 
-  /* ---------- synchronisation des arrivées ---------- */
+  /* ---------- synchronisation des arrivées (si la base partagée est disponible) ---------- */
   var syncBusy = false, retryAt = 0, unsubLaps = null;
   function pendingKeys() {
     var out = [], now = Date.now();
     for (var k in entries) {
       var e = entries[k], r = remote[k];
-      if (r && r.u >= e.u) continue;                       // déjà confirmé par la base
-      if (e.pu === e.u && e.pt && now - e.pt < 8000) continue; // envoi récent, on attend la confirmation
+      if (r && r.u >= e.u) continue;
+      if (e.pu === e.u && e.pt && now - e.pt < 8000) continue;
       out.push(k);
     }
     return out;
@@ -466,7 +483,7 @@ td.none { color: var(--muted); }
     body['b' + e.bib] = { t: e.t, at: e.at, u: e.u, v: e.v, by: e.by };
     try { await ref.update({ e: body }); }
     catch (err) {
-      if (err && err.code === 'invalid_argument') await ref.set({ lap: e.lap, e: body });  // premier dossard de la boucle: le document n'existe pas encore
+      if (err && err.code === 'invalid_argument') await ref.set({ lap: e.lap, e: body });
       else throw err;
     }
     writeBlocked = false;
@@ -510,16 +527,15 @@ td.none { color: var(--muted); }
   function setPill() {
     var p = el.syncPill, txt = '', cls = '', n = 0;
     for (var k in entries) { var r = remote[k]; if (!(r && r.u >= entries[k].u)) n++; }
-    if (!db) { txt = 'Cet appareil seulement'; cls = 'warn'; }
+    if (!db) { txt = 'Enregistré sur cet appareil'; cls = ''; }
     else if (writeBlocked) { txt = 'Lecture seule'; cls = 'bad'; }
     else if (navigator.onLine === false) { txt = 'Hors ligne' + (n ? ' · ' + n + ' en attente' : ''); cls = 'warn'; }
     else if (n > 0) { txt = n + ' en attente'; cls = 'warn'; }
     else { txt = 'Synchronisé'; cls = 'ok'; }
     p.textContent = txt; p.className = 'pill ' + cls;
-    p.hidden = (view === 'affichage' && cls === 'ok');
   }
 
-  /* ---------- son ---------- */
+  /* ---------- son (joué par l'onglet Affichage) ---------- */
   function ensureAudio() {
     if (!audio) {
       try { audio = new (window.AudioContext || window.webkitAudioContext)(); audio.onstatechange = render; } catch (e) { audio = null; }
@@ -528,7 +544,7 @@ td.none { color: var(--muted); }
   }
   function soundActive() { return !!audio && audio.state === 'running'; }
   function beep(freq, dur, delay, vol) {
-    if (!audio || !el.sound.checked) return;
+    if (!audio || !(R.sound || forceSound)) return;
     if (audio.state !== 'running') { try { audio.resume(); } catch (e) {} }
     var t = audio.currentTime + (delay || 0);
     var o = audio.createOscillator(), g = audio.createGain();
@@ -573,66 +589,67 @@ td.none { color: var(--muted); }
   function render() {
     var c = calc(rawElapsed()), remSec = Math.ceil(c.rem / 1000), p = phase(c, remSec);
     var paused = R.started && !R.running && !c.done;
-    document.body.setAttribute('data-view', view);
-    document.body.setAttribute('data-phase', view === 'affichage' ? p : 'idle');
+    document.body.setAttribute('data-phase', mode === 'affichage' ? p : 'idle');
     document.body.setAttribute('data-paused', paused ? 'true' : 'false');
-    var st = 'Prêt';
-    if (!R.started) st = canCtl ? 'Prêt' : 'En attente du départ';
-    else if (c.done) st = 'Terminé';
-    else if (paused) st = 'En pause';
-    else if (p === 'final') st = 'Fin de boucle';
-    else if (p === 'red') st = 'Zone rouge';
-    else st = 'En course';
-    if (view === 'affichage' && R.running && el.sound.checked && !soundActive()) st = "Touchez l'écran pour activer le son";
-    el.status.textContent = st;
-    if (view === 'affichage') renderDisplay(c, remSec, p, paused);
-    else if (view === 'arrivees') renderArrivals(c, remSec, p, paused);
-    else renderResults(c);
-    setPill();
-  }
-  function countLap(lap) {
-    var m = M(), n = 0;
-    for (var k in m) { var e = m[k]; if (e.lap === lap && !e.v) n++; }
-    return n;
+    if (mode === 'affichage') { renderDisplay(c, remSec, p, paused); return; }
+    renderBar(c, remSec, p, paused);
+    if (tab === 'arrivees') renderArrivals(c);
+    else if (tab === 'resultats') renderResults(c);
+    else renderSettings();
   }
   function renderDisplay(c, remSec, p, paused) {
     el.time.textContent = fmt(remSec);
-    var no = currentLap(c);
-    el.laps.textContent = no;
+    el.laps.textContent = currentLap(c);
     el.of.textContent = c.n > 0 ? ' / ' + c.n : ' · illimité';
-    el.splits.innerHTML = 'Temps de course <b>' + fmt(Math.floor(c.E / 1000)) + '</b><br>Arrivés cette boucle <b>' + (R.started ? countLap(no) : 0) + '</b>';
-    var lastLoop = R.started && !c.done && c.n > 0 && c.idx === c.n - 1;
-    var msg = '';
-    if (!R.started) msg = canCtl ? 'Prêt pour la boucle 1' : 'En attente du départ';
+    el.elapsed.textContent = fmt(Math.floor(c.E / 1000));
+    var lastLoop = R.started && !c.done && c.n > 0 && c.idx === c.n - 1, msg;
+    if (!R.started) msg = 'En attente du départ';
     else if (c.done) msg = 'Course terminée';
     else if (paused) msg = 'Chrono en pause';
     else if (p === 'final') msg = 'Dernières ' + R.alertAt + ' minutes' + (lastLoop ? ' · dernière boucle' : '');
     else if (p === 'red') msg = 'Moins de ' + R.redAt + ' minutes' + (lastLoop ? ' · dernière boucle' : '');
     else msg = lastLoop ? 'Dernière boucle' : '';
     el.banner.textContent = msg;
+    el.soundHint.textContent = (R.running && R.sound && !soundActive()) ? "Touchez l'écran pour activer le son" : '';
+  }
+  function renderBar(c, remSec, p, paused) {
+    var no = currentLap(c);
+    el.mTime.textContent = fmt(remSec);
+    el.mTime.className = 'mini-time' + ((p === 'red' || p === 'final') ? ' warn' : '');
+    el.mLap.textContent = R.started ? 'Boucle ' + no + (c.n > 0 ? ' / ' + c.n : '') + (paused ? ' · pause' : '') : 'Course non démarrée';
+    el.mCount.textContent = R.started ? countLap(no) + ' / ' + R.bibs + ' arrivés' : '';
+    var st;
+    if (!R.started) st = canCtl ? 'Prêt' : 'En attente du départ';
+    else if (c.done) st = 'Terminé';
+    else if (paused) st = 'En pause';
+    else if (p === 'final') st = 'Fin de boucle';
+    else if (p === 'red') st = 'Zone rouge';
+    else st = 'En course';
+    el.status.textContent = st;
     el.controls.hidden = !canCtl;
     el.start.textContent = R.running ? (pauseArmed ? 'Confirmer la pause ?' : 'Pause') : (R.started && !c.done ? 'Reprendre' : 'Démarrer');
     el.start.setAttribute('data-running', R.running ? 'true' : 'false');
     el.start.disabled = c.done || R.finished;
     el.reset.textContent = resetArmed ? 'Confirmer ?' : 'Remettre à zéro';
-    ['dur', 'loops', 'bibs', 'redAt', 'alertAt'].forEach(function (k) { el[k].disabled = !canCtl; });
+    setPill();
+  }
+  function renderSettings() {
+    ['dur', 'loops', 'bibs', 'redAt', 'alertAt', 'sound'].forEach(function (k) { el[k].disabled = !canCtl; });
     if (R.started) el.dur.disabled = true;
+    el.test.disabled = !canCtl;
     el.settingsHint.textContent = canCtl
       ? "La durée d'une boucle est verrouillée une fois la course lancée. Le nombre de boucles peut être changé en cours de route."
-      : "Cet écran suit la course. Les réglages se modifient depuis l'appareil de l'organisateur.";
+      : "Les réglages se modifient depuis l'appareil de l'organisateur.";
   }
   function syncInputs() {
     var map = { dur: R.L / 60000, loops: R.loops, bibs: R.bibs, redAt: R.redAt, alertAt: R.alertAt };
     for (var k in map) if (document.activeElement !== el[k]) el[k].value = map[k];
+    el.sound.checked = !!R.sound;
   }
 
   var aSig = '', cellsFor = 0;
-  function renderArrivals(c, remSec, p, paused) {
-    var no = currentLap(c);
-    el.mTime.textContent = fmt(remSec);
-    el.mTime.className = 'mini-time' + ((p === 'red' || p === 'final') ? ' warn' : '');
-    el.mLap.textContent = R.started ? 'Boucle ' + no + (c.n > 0 ? ' / ' + c.n : '') + (paused ? ' · pause' : '') : 'Course non démarrée';
-    var notice = '';
+  function renderArrivals(c) {
+    var no = currentLap(c), notice = '';
     if (!R.started) notice = "La course n'a pas démarré. Les arrivées s'enregistrent dès le départ.";
     else if (writeBlocked) notice = "Vous n'avez pas le droit d'écrire dans la base partagée. Les arrivées restent sur cet appareil. Demandez un accès Contributeur ou Éditeur à l'organisateur.";
     else if (!db && window.claude) notice = "Ce lien n'est pas connecté à la base partagée. Les arrivées sont enregistrées sur cet appareil seulement.";
@@ -658,7 +675,6 @@ td.none { color: var(--muted); }
       if (inn) n++;
     }
     el.gLap.textContent = no; el.gCount.textContent = n; el.gTot.textContent = R.bibs;
-    el.mCount.textContent = n + ' / ' + R.bibs + ' arrivés';
     var m = M(), list = [];
     for (var k in m) list.push(m[k]);
     list.sort(function (a, b) { return b.at - a.at; });
@@ -712,7 +728,7 @@ td.none { color: var(--muted); }
     rSig = sig;
     var B = buildResults(), maxLap = B.maxLap, cur = currentLap(c), total = 0, lap, h;
     for (lap = 1; lap <= maxLap; lap++) total += (B.laps[lap] || []).length;
-    el.rInfo.textContent = R.id ? total + ' arrivées validées · ' + maxLap + ' boucle' + (maxLap > 1 ? 's' : '') + ' avec arrivées' : "Aucune course démarrée.";
+    el.rInfo.textContent = R.id ? total + ' arrivées validées · ' + maxLap + ' boucle' + (maxLap > 1 ? 's' : '') + ' avec arrivées' : 'Aucune course démarrée.';
     h = '<thead><tr><th>Boucle</th><th>Arrivés</th><th>Premier</th><th>Dernier</th><th class="wrapc">Pas arrivés (présents à la boucle précédente)</th></tr></thead><tbody>';
     for (lap = 1; lap <= maxLap; lap++) {
       var arr = B.laps[lap] || [], first = null, last = null, i;
@@ -766,6 +782,15 @@ td.none { color: var(--muted); }
     });
     return out.join('\r\n');
   }
+  function download(name, text) {   // hors Claude (GitHub Pages): téléchargement classique
+    try {
+      var url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+      var a = document.createElement('a'); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      return true;
+    } catch (e) { return false; }
+  }
   async function doExport(kind) {
     var B = buildResults();
     if (!B.maxLap) { el.rInfo.textContent = 'Aucune arrivée à exporter.'; return; }
@@ -774,11 +799,11 @@ td.none { color: var(--muted); }
     if (dl) {
       try { await dl.save({ filename: name, data: '﻿' + text }); el.exFallback.hidden = true; return; }
       catch (err) { if (err && err.code === 'declined') return; }
-    }
+    } else if (download(name, text)) { el.exFallback.hidden = true; return; }
     el.exText.value = text; el.exFallback.hidden = false; el.exText.focus(); el.exText.select();
   }
 
-  /* ---------- commandes ---------- */
+  /* ---------- commandes (backroom) ---------- */
   function inputsPatch() {
     var p = { loops: num(el.loops, 24, 0, 999), redAt: num(el.redAt, 10, 1, 120), alertAt: num(el.alertAt, 3, 1, 60), bibs: num(el.bibs, 150, 1, 999) };
     if (!R.started) p.L = num(el.dur, 60, 1, 240) * 60000;
@@ -792,7 +817,6 @@ td.none { color: var(--muted); }
   }
   function disarmPause() { if (pauseArmed) { clearTimeout(pauseArmed); pauseArmed = null; } }
   function startPause() {
-    ensureAudio();
     if (!canCtl) return;
     var c = calc(rawElapsed());
     if (R.finished || (R.started && c.done)) return;
@@ -801,9 +825,7 @@ td.none { color: var(--muted); }
       disarmPause();
       commitRace({ running: false, pausedElapsed: Math.max(0, Date.now() - R.t0) });
     } else if (!R.started) {
-      var now = Date.now();
-      commitRace(Object.assign(inputsPatch(), { id: newId(), started: true, running: true, finished: false, t0: now, pausedElapsed: 0 }));
-      sounds.start();
+      commitRace(Object.assign(inputsPatch(), { id: newId(), started: true, running: true, finished: false, t0: Date.now(), pausedElapsed: 0, sound: el.sound.checked }));
     } else {
       commitRace({ running: true, t0: Date.now() - R.pausedElapsed });
     }
@@ -827,9 +849,12 @@ td.none { color: var(--muted); }
       else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
     } catch (e) {}
   });
-  el.test.addEventListener('click', function () { ensureAudio(); sounds.alert(); });
-  el.sound.addEventListener('change', function () { lsSet(KEY_SND, el.sound.checked); if (el.sound.checked) ensureAudio(); render(); });
-  document.addEventListener('pointerdown', function () { if (view === 'affichage') ensureAudio(); });
+  el.sound.addEventListener('change', function () { if (canCtl) commitRace({ sound: el.sound.checked }); render(); });
+  el.test.addEventListener('click', function () {
+    lsSet(KEY_CMD, { type: 'sound', at: Date.now() });   // l'onglet Affichage ouvert dans ce navigateur joue le signal
+    el.testMsg.textContent = "Signal envoyé à l'onglet Affichage. Il faut l'avoir touché une fois pour débloquer le son.";
+  });
+  document.addEventListener('pointerdown', function () { if (mode === 'affichage') ensureAudio(); });
   ['dur', 'loops', 'bibs', 'redAt', 'alertAt'].forEach(function (k) { el[k].addEventListener('change', applySettings); });
 
   el.bibForm.addEventListener('submit', function (ev) {
@@ -861,24 +886,35 @@ td.none { color: var(--muted); }
   });
   el.rFilter.addEventListener('input', render);
 
-  /* ---------- vues ---------- */
-  function setView(v, fromHash) {
-    if (!views[v]) v = 'affichage';
-    view = v; aSig = ''; rSig = '';
-    for (var k in views) views[k].hidden = (k !== v);
-    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) { t.setAttribute('aria-pressed', t.getAttribute('data-view') === v ? 'true' : 'false'); });
-    if (!fromHash) { try { history.replaceState(null, '', '#' + v); } catch (e) { try { location.hash = v; } catch (e2) {} } }
-    wakeSync(); render();
-    if (v === 'arrivees' && R.started) setTimeout(function () { try { el.bib.focus(); } catch (e) {} }, 50);
+  /* ---------- pages et onglets ---------- */
+  function parseHash() {
+    var h = (location.hash || '').replace('#', '');
+    if (h === 'backroom' || h === 'arrivees') return { mode: 'backroom', tab: 'arrivees' };
+    if (h === 'resultats') return { mode: 'backroom', tab: 'resultats' };
+    if (h === 'reglages') return { mode: 'backroom', tab: 'reglages' };
+    return { mode: 'affichage', tab: tab };
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
-    t.addEventListener('click', function () { setView(t.getAttribute('data-view')); });
+  function setMode(m) {
+    mode = m; aSig = ''; rSig = '';
+    modes.affichage.hidden = (m !== 'affichage'); modes.backroom.hidden = (m !== 'backroom');
+    document.title = m === 'backroom' ? 'Backroom · Chrono Course' : 'Chrono Course';
+    wakeSync(); render();
+  }
+  function setTab(t, focusBib) {
+    tab = t; aSig = ''; rSig = '';
+    for (var k in panes) panes[k].hidden = (k !== t);
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-tab') === t ? 'true' : 'false'); });
+    render();
+    if (t === 'arrivees' && focusBib && R.started) setTimeout(function () { try { el.bib.focus(); } catch (e) {} }, 50);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.addEventListener('click', function () { setTab(b.getAttribute('data-tab'), true); });
   });
-  window.addEventListener('hashchange', function () { setView((location.hash || '').replace('#', ''), true); });
+  window.addEventListener('hashchange', function () { var h = parseHash(); setTab(h.tab); setMode(h.mode); });
 
   /* ---------- écran allumé ---------- */
   function wakeSync() {
-    var want = R.running && (view === 'affichage' || view === 'arrivees') && !document.hidden;
+    var want = R.running && !document.hidden;
     if (want && !wakeLock) {
       try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; l.addEventListener('release', function () { wakeLock = null; }); }).catch(function () {}); } catch (e) {}
     } else if (!want && wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
@@ -889,8 +925,8 @@ td.none { color: var(--muted); }
   function tick() {
     var c = calc(rawElapsed());
     if (R.started && R.running) {
-      if (c.done && canCtl) commitRace({ running: false, finished: true, pausedElapsed: c.total });
-      if (view === 'affichage' && el.sound.checked) processSounds(Math.floor(c.E / 1000), c);
+      if (c.done && canCtl && mode === 'backroom') commitRace({ running: false, finished: true, pausedElapsed: c.total });
+      if (mode === 'affichage' && R.sound) processSounds(Math.floor(c.E / 1000), c);
     }
     render();
   }
@@ -904,15 +940,17 @@ td.none { color: var(--muted); }
   window.addEventListener('online', function () { kickSync(); setTimeout(pushRace, 100); render(); });
   window.addEventListener('offline', render);
 
-  /* ---------- plusieurs onglets sur le même appareil ---------- */
+  /* ---------- deux onglets sur le même appareil ---------- */
   window.addEventListener('storage', function (ev) {
     if (ev.key === KEY_RACE) {
       var d = lsGet(KEY_RACE);
       if (d && d.rev > R.rev) {
         var prev = R.id; R = Object.assign({}, DEF, d); lastSec = null;
         if (R.id !== prev) onRaceChanged();
-        syncInputs(); render();
+        syncInputs(); render(); wakeSync();
       }
+    } else if (ev.key === KEY_CMD) {
+      if (mode === 'affichage') { ensureAudio(); forceSound = true; sounds.alert(); forceSound = false; }
     } else if (R.id && ev.key === KEY_ENT + R.id) {
       var st = lsGet(KEY_ENT + R.id) || {};
       for (var k in st) if (!entries[k] || st[k].u > entries[k].u) entries[k] = st[k];
@@ -925,10 +963,10 @@ td.none { color: var(--muted); }
     var saved = lsGet(KEY_RACE);
     if (saved && typeof saved === 'object') R = Object.assign({}, DEF, saved);
     if (R.id) entries = lsGet(KEY_ENT + R.id) || {};
-    var snd = lsGet(KEY_SND); if (typeof snd === 'boolean') el.sound.checked = snd;
     syncInputs();
-    var h = (location.hash || '').replace('#', '');
-    setView(views[h] ? h : 'affichage', true);
+    try { el.openDisplay.href = location.href.split('#')[0] + '#affichage'; } catch (e) {}
+    var h = parseHash();
+    setTab(h.tab); setMode(h.mode);
     initCaps();
   })();
 
@@ -961,6 +999,5 @@ td.none { color: var(--muted); }
   }
 })();
 </script>
-
 </body>
 </html>
