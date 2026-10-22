@@ -1946,7 +1946,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     }
     if (!u) { commitRace({ fb: '' }); fbConnect(); el.fbStatus.className = 'msg'; el.fbStatus.textContent = 'Synchro désactivée.'; render(); return; }
     el.fbStatus.className = 'msg'; el.fbStatus.textContent = 'Test en cours…';
-    fetch(u + '/.json?shallow=true').then(function (r) {
+    fetch(u + '/r/ping.json').then(function (r) {
       if (r.status === 401 || r.status === 403) throw new Error('rules');
       if (!r.ok) throw new Error('http');
       commitRace({ fb: u }); fbConnect(); fbPush(); fbPushRace(); aSig = ''; render();
