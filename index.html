@@ -260,6 +260,7 @@ input:disabled { opacity: .5; }
         <span class="mini-sub" id="mCount"></span>
         <span class="pill late" id="mAlert" hidden></span>
         <span class="pill" id="bkPill"></span>
+        <span class="pill" id="fbPill" hidden></span>
       </div>
       <div class="controls" id="controls">
         <button class="start" id="start" type="button" data-running="false">Démarrer</button>
@@ -396,9 +397,17 @@ input:disabled { opacity: .5; }
       </div>
       <div class="msg" id="dMsg" role="status" aria-live="polite"></div>
 
+      <h2>Synchro en direct (Firebase)</h2>
+      <p class="hint">Avec une base Firebase, tous les appareils qui ouvrent un lien de la course voient les arrivées en direct. Collez ici l'adresse de votre base (elle se termine par firebasedatabase.app ou firebaseio.com), puis utilisez les liens ci-dessous : ils contiennent cette adresse.</p>
+      <div class="mform">
+        <div class="field" style="flex:1 1 22rem"><label for="fbUrl">Adresse de la base</label><input id="fbUrl" type="text" style="width:100%" placeholder="https://xxxx-default-rtdb.europe-west1.firebasedatabase.app"></div>
+        <button type="button" id="fbSave">Enregistrer et tester</button>
+      </div>
+      <div class="msg" id="fbStatus" role="status" aria-live="polite"></div>
+
       <h2>Deux appareils</h2>
       <p class="hint">Ouvrez un de ces liens sur un autre appareil, ou scannez le QR code : il affiche la même course, sans serveur. Les deux appareils doivent avoir l'heure réglée automatiquement. Après une pause ou une reprise, utilisez les nouveaux liens affichés ici.</p>
-      <p class="hint">Le nombre de coureurs en course s'affiche seulement sur l'appareil où les arrivées sont saisies (un écran séparé affiche « – »). Les arrivées saisies sur l'autre appareil restent sur cet appareil-là. Pour les rassembler : téléchargez la sauvegarde sur l'autre appareil, envoyez le fichier, puis utilisez « Fusionner » ici.</p>
+      <p class="hint">Sans synchro Firebase, le nombre de coureurs en course s'affiche seulement sur l'appareil où les arrivées sont saisies (un écran séparé affiche « – »). Sans synchro Firebase, les arrivées saisies sur l'autre appareil restent sur cet appareil-là. Pour les rassembler : téléchargez la sauvegarde sur l'autre appareil, envoyez le fichier, puis utilisez « Fusionner » ici.</p>
       <p class="hint">Heure de cet appareil : <b id="devTime"></b></p>
       <div class="devs">
         <div class="dev">
@@ -1688,7 +1697,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   var KEY_RACE = 'chronoCourse.v2.race', KEY_ENT = 'chronoCourse.v2.entries.', KEY_CMD = 'chronoCourse.v2.cmd', KEY_META = 'chronoCourse.v2.meta';
   var GRACE = 20000; // un dossard saisi dans les 20 s après le début d'une boucle compte pour la boucle précédente s'il y manque
   var DEF = { id: null, started: false, running: false, finished: false, t0: 0, pausedElapsed: 0,
-              L: 3600000, loops: 24, redAt: 10, alertAt: 3, bibs: 150, loopKm: 6.706, remindAt: 5, sound: true, autoBackup: false, rev: 0 };
+              L: 3600000, loops: 24, redAt: 10, alertAt: 3, bibs: 150, loopKm: 6.706, remindAt: 5, sound: true, autoBackup: false, fb: '', rev: 0 };
 
   var el = {};
   ['time', 'banner', 'laps', 'of', 'inLabel', 'inCount', 'elapsed', 'soundHint', 'fs',
@@ -1697,7 +1706,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
    'rInfo', 'exRank', 'exList', 'exWide', 'exFallback', 'exText', 'exCopy', 'issues', 'mf', 'mfBib', 'mfLap', 'mfTime', 'mfMsg', 'tRank', 'tLaps', 'tBibs', 'rFilter',
    'dur', 'loops', 'bibs', 'loopKm', 'redAt', 'alertAt', 'remindAt', 'sound', 'test', 'testMsg', 'settingsHint',
    'bkInfo', 'bkDownload', 'bkRestore', 'bkMerge', 'fRestore', 'fMerge', 'bkAuto', 'dConfirm', 'dConfirmText', 'dConfirmYes', 'dConfirmNo', 'dMsg',
-   'devTime', 'linkDisp', 'copyDisp', 'qrDisp', 'linkBack', 'copyBack', 'qrBack']
+   'fbPill', 'fbUrl', 'fbSave', 'fbStatus', 'devTime', 'linkDisp', 'copyDisp', 'qrDisp', 'linkBack', 'copyBack', 'qrBack']
     .forEach(function (id) { el[id] = $(id); });
   var modes = { affichage: $('v-affichage'), backroom: $('v-backroom') };
   var panes = { arrivees: $('b-arrivees'), resultats: $('b-resultats'), reglages: $('b-reglages'), donnees: $('b-donnees') };
@@ -1774,6 +1783,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     lsSet(KEY_RACE, R);
     lastSec = null;
     if (R.id !== prev) loadEntries();
+    fbPushRace();
   }
 
   /* ---------- arrivées et abandons ---------- */
@@ -1782,6 +1792,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     var stored = lsGet(KEY_ENT + R.id) || {};   // fusion avec un autre onglet qui aurait écrit entre-temps
     for (var k in stored) { if (!entries[k] || stored[k].u > entries[k].u) entries[k] = stored[k]; }
     lsSet(KEY_ENT + R.id, entries);
+    fbPush();
   }
   function M() { return entries; }
   function active(lap, bib) { var e = entries[lap + ':' + bib]; return e && !e.v ? e : null; }
@@ -1863,6 +1874,89 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     entries[key] = Object.assign({}, cur, { v: v ? 1 : 0, u: Math.max(Date.now(), cur.u + 1) });
     entVer++; persistEntries();
   }
+
+  /* ---------- synchro en direct (Firebase Realtime Database, API REST + flux SSE, sans bibliothèque) ---------- */
+  var fb = { es: null, base: '', ok: false, sent: {}, err: '' };
+  function fbBase() { return (R.fb && R.id) ? R.fb.replace(/\/+$/, '') + '/r/' + R.id : ''; }
+  function fbPut(path, obj, done) {
+    try {
+      fetch(fbBase() + path + '.json', { method: 'PUT', body: JSON.stringify(obj), keepalive: true })
+        .then(function (r) { if (done) done(r.ok); }, function () { if (done) done(false); });
+    } catch (e) { if (done) done(false); }
+  }
+  function fbPush() {
+    if (!fbBase()) return;
+    Object.keys(entries).forEach(function (k) {
+      var e = entries[k], u = e.u;
+      if ((fb.sent[k] || 0) >= u) return;
+      fbPut('/e/' + encodeURIComponent(k), e, function (ok) { if (ok) fb.sent[k] = Math.max(fb.sent[k] || 0, u); });
+    });
+  }
+  function fbPushRace() { if (fbBase()) fbPut('/race', R); }
+  function fbRace(d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.rev > R.rev) {
+      var prev = R.id;
+      R = Object.assign({}, DEF, d, { fb: R.fb });
+      if (R.id !== prev) return;
+      lsSet(KEY_RACE, R); lastSec = null; syncInputs(); render(); wakeSync();
+    } else if (d.rev < R.rev) fbPushRace();
+  }
+  function fbMerge(k, e) {
+    if (!e || typeof e !== 'object' || typeof e.u !== 'number') return false;
+    fb.sent[k] = Math.max(fb.sent[k] || 0, e.u);
+    if (!entries[k] || e.u > entries[k].u) { entries[k] = e; return true; }
+    return false;
+  }
+  function fbHandle(path, data) {
+    var changed = false, k;
+    if (path === '/') {
+      if (data && data.e) for (k in data.e) changed = fbMerge(k, data.e[k]) || changed;
+      if (data && data.race) fbRace(data.race); else fbPushRace();
+    } else if (path === '/e') {
+      for (k in (data || {})) changed = fbMerge(k, data[k]) || changed;
+    } else if (path.indexOf('/e/') === 0 && path.indexOf('/', 3) < 0) {
+      changed = fbMerge(decodeURIComponent(path.slice(3)), data);
+    } else if (path === '/race') fbRace(data);
+    if (changed) { entVer++; persistEntries(); }
+    render();
+  }
+  function fbConnect() {
+    var base = fbBase();
+    if (base === fb.base && (!base || (fb.es && fb.es.readyState !== 2))) return;
+    if (fb.es) { try { fb.es.close(); } catch (e) {} fb.es = null; }
+    fb.base = base; fb.ok = false; fb.sent = {};
+    if (!base || typeof EventSource === 'undefined') return;
+    var es = new EventSource(base + '.json');
+    fb.es = es;
+    es.onopen = function () { fb.ok = true; fb.err = ''; fbPush(); render(); };
+    es.onerror = function () { fb.ok = false; fb.err = es.readyState === 2 ? 'refused' : 'offline'; render(); };
+    ['put', 'patch'].forEach(function (name) {
+      es.addEventListener(name, function (ev) {
+        var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m && typeof m.path === 'string') fbHandle(m.path, m.data);
+      });
+    });
+  }
+  setInterval(function () { fbPush(); }, 8000);
+  function fbSaveUrl() {
+    var u = el.fbUrl.value.trim().replace(/\/+$/, '');
+    if (u && !/^https:\/\/[^\s\/]+\.(firebasedatabase\.app|firebaseio\.com)$/.test(u) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(u)) {
+      el.fbStatus.className = 'msg bad'; el.fbStatus.textContent = "Adresse invalide : elle doit ressembler à https://xxxx-default-rtdb.europe-west1.firebasedatabase.app"; return;
+    }
+    if (!u) { commitRace({ fb: '' }); fbConnect(); el.fbStatus.className = 'msg'; el.fbStatus.textContent = 'Synchro désactivée.'; render(); return; }
+    el.fbStatus.className = 'msg'; el.fbStatus.textContent = 'Test en cours…';
+    fetch(u + '/.json?shallow=true').then(function (r) {
+      if (r.status === 401 || r.status === 403) throw new Error('rules');
+      if (!r.ok) throw new Error('http');
+      commitRace({ fb: u }); fbConnect(); fbPush(); fbPushRace(); aSig = ''; render();
+      el.fbStatus.className = 'msg ok'; el.fbStatus.textContent = 'Connecté. Les liens ci-dessous contiennent maintenant la synchro : ouvrez-les sur vos autres appareils.';
+    }).catch(function (err) {
+      el.fbStatus.className = 'msg bad';
+      el.fbStatus.textContent = err && err.message === 'rules' ? "Accès refusé : vérifiez les règles de la base (lecture et écriture autorisées)." : "Impossible de joindre cette base : vérifiez l'adresse et la connexion.";
+    });
+  }
+  el.fbSave.addEventListener('click', fbSaveUrl);
 
   /* ---------- son (joué par l'onglet Affichage) ---------- */
   function ensureAudio() {
@@ -1971,6 +2065,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     if (!t) { txt = n ? 'Jamais sauvegardé' : 'Aucune sauvegarde'; if (n) cls += ' warn'; }
     else { txt = 'Sauvegardé ' + clock(t); cls += (Date.now() - t < 90 * 60000) ? ' ok' : ' warn'; }
     el.bkPill.textContent = txt; el.bkPill.className = cls;
+    el.fbPill.hidden = !R.fb; el.fbPill.textContent = fb.ok ? 'Synchro en direct' : 'Synchro hors ligne'; el.fbPill.className = 'pill ' + (fb.ok ? 'ok' : 'warn');
   }
   function renderSettings() {
     el.dur.disabled = R.started;
@@ -2241,6 +2336,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     el.bkInfo.textContent = (meta.lastBackupAt ? 'Dernière sauvegarde : ' + clock(meta.lastBackupAt) + '. ' : 'Aucune sauvegarde faite sur cet appareil. ')
       + n + ' enregistrement' + (n > 1 ? 's' : '') + ' (arrivées et abandons) sur cet appareil. Les données restent dans ce navigateur : un nettoyage des données du site les efface.';
     el.devTime.textContent = clock(Date.now());
+    if (document.activeElement !== el.fbUrl && !el.fbUrl.value) el.fbUrl.value = R.fb || '';
     var a = joinLink('affichage'), b = joinLink('backroom');
     if (el.linkDisp.value !== a) { el.linkDisp.value = a; drawQR(el.qrDisp, a); }
     if (el.linkBack.value !== b) { el.linkBack.value = b; drawQR(el.qrBack, b); }
@@ -2249,17 +2345,18 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   /* ---------- deux appareils sans serveur: lien de départ ---------- */
   function joinCode() {
     return b64e(JSON.stringify({ i: R.id, s: R.started ? 1 : 0, g: R.running ? 1 : 0, f: R.finished ? 1 : 0, t: R.t0, p: R.pausedElapsed,
-      L: R.L, n: R.loops, b: R.bibs, r: R.redAt, a: R.alertAt, k: R.loopKm, v: R.remindAt, o: R.sound ? 1 : 0 }));
+      L: R.L, n: R.loops, b: R.bibs, r: R.redAt, a: R.alertAt, k: R.loopKm, v: R.remindAt, o: R.sound ? 1 : 0, d: R.fb || '' }));
   }
   function joinLink(m) { return location.href.split('#')[0] + '#join=' + joinCode() + '&m=' + m; }
   function applyJoin(code) {
     var d;
     try { d = JSON.parse(b64d(code)); } catch (e) { return false; }
     if (!d || typeof d !== 'object' || !isFinite(+d.L) || +d.L < 60000) return false;
-    if (R.id && d.i === R.id && R.started) return true;   // cette course est déjà là: on garde l'état local
-    commitRace({ id: d.i || null, started: !!d.s, running: !!d.g && !d.f, finished: !!d.f, t0: +d.t || 0, pausedElapsed: +d.p || 0,
+    if (R.id && d.i === R.id && R.started) { if (d.d && !R.fb) { R.fb = String(d.d); lsSet(KEY_RACE, R); } return true; }   // cette course est déjà là: on garde l'état local
+    R = Object.assign({}, DEF, { id: d.i || null, started: !!d.s, running: !!d.g && !d.f, finished: !!d.f, t0: +d.t || 0, pausedElapsed: +d.p || 0,
       L: +d.L, loops: Math.max(0, +d.n || 0), bibs: Math.max(1, +d.b || 150), redAt: Math.max(1, +d.r || 10), alertAt: Math.max(1, +d.a || 3),
-      loopKm: +d.k > 0 ? +d.k : 6.706, remindAt: Math.max(1, +d.v || 5), sound: !!d.o });
+      loopKm: +d.k > 0 ? +d.k : 6.706, remindAt: Math.max(1, +d.v || 5), sound: !!d.o, fb: String(d.d || ''), rev: 1 });   // rev 1: l'état en direct de Firebase l'emporte
+    lsSet(KEY_RACE, R); lastSec = null; loadEntries();
     return true;
   }
   function drawQR(box, url) {
@@ -2473,6 +2570,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
 
   /* ---------- boucle de temps ---------- */
   function tick() {
+    fbConnect();
     var c = calc(rawElapsed());
     if (R.started && R.running) {
       if (c.done && mode === 'backroom') commitRace({ running: false, finished: true, pausedElapsed: c.total });
