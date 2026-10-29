@@ -319,11 +319,12 @@ input:disabled { opacity: .5; }
         <div><button type="button" id="exCopy">Copier le texte</button></div>
       </div>
       <h2>À vérifier</h2>
+      <p class="note">Dossard oublié ? Dans « Par boucle », touchez-le dans la colonne des éliminés, validez (temps vide = fin de boucle) : il est réintégré et repart dans la boucle suivante. Un abandon saisi par erreur s'annule dans « Dernières arrivées ».</p>
       <div class="issues" id="issues"></div>
       <form class="mform" id="mf" autocomplete="off">
         <div class="field"><label for="mfBib">Dossard</label><input id="mfBib" type="text" inputmode="numeric" maxlength="3" style="width:5.5rem"></div>
         <div class="field"><label for="mfLap">Boucle</label><input id="mfLap" type="text" inputmode="numeric" maxlength="3" style="width:5.5rem"></div>
-        <div class="field"><label for="mfTime">Temps dans la boucle (mm:ss)</label><input id="mfTime" type="text" placeholder="58:12"></div>
+        <div class="field"><label for="mfTime">Temps dans la boucle (mm:ss, vide = fin de boucle)</label><input id="mfTime" type="text" placeholder="58:12"></div>
         <button type="submit">Ajouter l'arrivée</button>
       </form>
       <div class="msg" id="mfMsg" role="status" aria-live="polite"></div>
@@ -406,7 +407,7 @@ input:disabled { opacity: .5; }
       <div class="msg" id="fbStatus" role="status" aria-live="polite"></div>
 
       <h2>Deux appareils</h2>
-      <p class="hint">Ouvrez un de ces liens sur un autre appareil, ou scannez le QR code : il affiche la même course, sans serveur. Les deux appareils doivent avoir l'heure réglée automatiquement. Après une pause ou une reprise, utilisez les nouveaux liens affichés ici.</p>
+      <p class="hint">Ouvrez un de ces liens sur un autre appareil, ou scannez le QR code : il affiche la même course, sans serveur. Les deux appareils doivent avoir l'heure réglée automatiquement. Après une pause ou une reprise, utilisez les nouveaux liens affichés ici. Avec la synchro Firebase, prenez les liens après avoir appuyé sur Démarrer : la course n'a pas d'identifiant avant.</p>
       <p class="hint">Sans synchro Firebase, le nombre de coureurs en course s'affiche seulement sur l'appareil où les arrivées sont saisies (un écran séparé affiche « – »). Sans synchro Firebase, les arrivées saisies sur l'autre appareil restent sur cet appareil-là. Pour les rassembler : téléchargez la sauvegarde sur l'autre appareil, envoyez le fichier, puis utilisez « Fusionner » ici.</p>
       <p class="hint">Heure de cet appareil : <b id="devTime"></b></p>
       <div class="devs">
@@ -1861,7 +1862,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     if (!R.started || !R.id) return { err: "La course n'a pas démarré." };
     if (!validBib(bib)) return { err: 'Dossard hors liste (1 à ' + R.bibs + ').' };
     if (!(lap >= 1) || (R.loops > 0 && lap > R.loops)) return { err: 'Boucle invalide.' };
-    var secs = parseTime(timeStr);
+    var secs = String(timeStr).trim() === '' ? R.L / 1000 : parseTime(timeStr);
     if (secs === null) return { err: 'Temps invalide : écrivez par exemple 58:12.' };
     if (active(lap, bib)) return { err: '#' + bib + ' a déjà une arrivée à la boucle ' + lap + '.' };
     var now = Date.now(), t = (lap - 1) * R.L + secs * 1000;
@@ -2065,7 +2066,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     if (!t) { txt = n ? 'Jamais sauvegardé' : 'Aucune sauvegarde'; if (n) cls += ' warn'; }
     else { txt = 'Sauvegardé ' + clock(t); cls += (Date.now() - t < 90 * 60000) ? ' ok' : ' warn'; }
     el.bkPill.textContent = txt; el.bkPill.className = cls;
-    el.fbPill.hidden = !R.fb; el.fbPill.textContent = fb.ok ? 'Synchro en direct' : 'Synchro hors ligne'; el.fbPill.className = 'pill ' + (fb.ok ? 'ok' : 'warn');
+    el.fbPill.hidden = !R.fb; el.fbPill.textContent = !R.id ? 'Synchro : attend le départ' : fb.ok ? 'Synchro en direct' : fb.err === 'refused' ? 'Synchro refusée (règles ?)' : 'Synchro hors ligne'; el.fbPill.className = 'pill ' + (fb.ok ? 'ok' : (!R.id ? '' : 'warn'));
   }
   function renderSettings() {
     el.dur.disabled = R.started;
@@ -2176,6 +2177,10 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     (B.laps[k] || []).forEach(function (e) { set[e.bib] = 1; });
     return set;
   }
+  function fixChips(a, lap) {
+    a.sort(function (x, y) { return x - y; });
+    return a.slice(0, 60).map(function (b) { return '<button type="button" class="mini-btn" data-fix="' + b + ':' + lap + '" title="Réintégrer le dossard ' + b + ' à la boucle ' + lap + '">#' + b + '</button>'; }).join(' ') + (a.length > 60 ? ' … +' + (a.length - 60) : '');
+  }
   function listBibs(a) {
     a.sort(function (x, y) { return x - y; });
     return a.slice(0, 30).join(', ') + (a.length > 30 ? ' … +' + (a.length - 30) : '');
@@ -2234,7 +2239,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     });
     el.tRank.innerHTML = h + '</tbody>';
 
-    h = '<thead><tr><th>Boucle</th><th>Au départ</th><th>Arrivés</th><th>Premier</th><th>Dernier</th><th class="wrapc">Éliminés (pas revenus)</th><th class="wrapc">Abandons</th></tr></thead><tbody>';
+    h = '<thead><tr><th>Boucle</th><th>Au départ</th><th>Arrivés</th><th>Premier</th><th>Dernier</th><th class="wrapc">Éliminés (pas revenus) · toucher pour réintégrer</th><th class="wrapc">Abandons</th></tr></thead><tbody>';
     for (lap = 1; lap <= maxLap; lap++) {
       var arr = B.laps[lap] || [], first = null, last = null, set = startersOf(B, lap), nStart = Object.keys(set).length;
       for (i = 0; i < arr.length; i++) {
@@ -2246,7 +2251,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
       if (over) { for (b in set) if (!(B.bibs[b] && B.bibs[b][lap])) missing.push(+b); }
       for (b in B.outs) if (B.outs[b] === lap) ab.push(+b);
       h += '<tr><td>' + lap + (lap === cur && !over && R.running ? ' (en cours)' : '') + '</td><td>' + nStart + '</td><td>' + arr.length + '</td><td>' + (first === null ? '–' : fmt(first)) +
-           '</td><td>' + (last === null ? '–' : fmt(last)) + '</td><td class="wrapc">' + (over ? (missing.length ? missing.length + ' : ' + listBibs(missing) : '0') : '–') +
+           '</td><td>' + (last === null ? '–' : fmt(last)) + '</td><td class="wrapc">' + (over ? (missing.length ? missing.length + ' : ' + fixChips(missing, lap) : '0') : '–') +
            '</td><td class="wrapc">' + (ab.length ? ab.length + ' : ' + listBibs(ab) : '–') + '</td></tr>';
     }
     el.tLaps.innerHTML = h + '</tbody>';
@@ -2461,6 +2466,13 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
       var p = f.getAttribute('data-fix').split(':');
       el.mfBib.value = p[0]; el.mfLap.value = p[1]; el.mfTime.value = ''; el.mfTime.focus();
     } else if (f.getAttribute('data-void')) { setVoid(f.getAttribute('data-void'), true); render(); }
+  });
+  el.tLaps.addEventListener('click', function (ev) {
+    var f = ev.target.closest ? ev.target.closest('button[data-fix]') : null;
+    if (!f) return;
+    var p = f.getAttribute('data-fix').split(':');
+    el.mfBib.value = p[0]; el.mfLap.value = p[1]; el.mfTime.value = ''; el.mfMsg.textContent = ''; el.mfMsg.className = 'msg';
+    el.mf.scrollIntoView({ block: 'center' }); el.mfTime.focus();
   });
   el.mf.addEventListener('submit', function (ev) {
     ev.preventDefault();
