@@ -54,8 +54,10 @@ h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; let
 h3 { font-family: var(--font-display); font-weight: 600; font-size: 1rem; letter-spacing: .08em; text-transform: uppercase; margin: 0; color: var(--fg); }
 
 /* ---------- Affichage coureurs ---------- */
+.dtop { flex: none; display: flex; align-items: center; gap: 12px; }
+h1 { display: flex; align-items: center; }
 .banner {
-  min-height: 3.2rem; flex: none; display: flex; align-items: center; justify-content: center;
+  min-height: 3.2rem; flex: 1 1 auto; display: flex; align-items: center; justify-content: center;
   border-radius: 6px; font-family: var(--font-display); font-weight: 700;
   font-size: clamp(1.3rem, 5vw, 2.4rem); letter-spacing: .08em; text-transform: uppercase; text-align: center;
   padding: 6px 12px; color: var(--muted); background: transparent; border: 1px solid transparent;
@@ -200,6 +202,11 @@ input:disabled { opacity: .5; }
 .qr { width: 200px; max-width: 100%; background: #fff; border-radius: 8px; padding: 6px; }
 .qr svg { display: block; width: 100%; height: auto; }
 
+.modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .8); }
+.modal-box { width: 100%; max-width: 920px; max-height: 94vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.modal-box h2 { margin: 0; font-size: clamp(1.4rem, 4vw, 2.2rem); color: var(--fg); }
+.win { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.6rem, 5vw, 3.2rem); line-height: 1.1; color: var(--alert); }
+.modal-box td.hl { color: var(--alert); font-weight: 700; }
 @media (max-width: 800px) {
   .cols { grid-template-columns: minmax(0, 1fr); }
   .stat, .stat:last-child { text-align: left; }
@@ -218,7 +225,9 @@ input:disabled { opacity: .5; }
 
   <!-- ============ AFFICHAGE COUREURS ============ -->
   <main class="view" id="v-affichage">
-    <div class="banner" id="banner" role="status" aria-live="assertive"></div>
+    <div class="dtop">
+      <div class="banner" id="banner" role="status" aria-live="assertive"></div>
+    </div>
     <section class="clock" aria-label="Temps restant dans la boucle">
       <div class="time" id="time">1:00:00</div>
       <div class="sub">Temps restant dans la boucle</div>
@@ -312,6 +321,7 @@ input:disabled { opacity: .5; }
         <button type="button" id="exRank">Exporter le classement (CSV)</button>
         <button type="button" id="exList">Exporter la liste (CSV)</button>
         <button type="button" id="exWide">Exporter le tableau (CSV)</button>
+        <button type="button" id="exFin" disabled>Voir les finishers</button>
       </div>
       <div class="fallback" id="exFallback" hidden>
         <label class="sr" for="exText">Contenu du fichier CSV</label>
@@ -390,7 +400,9 @@ input:disabled { opacity: .5; }
       </div>
       <input type="file" id="fRestore" accept=".json,application/json" hidden>
       <input type="file" id="fMerge" accept=".json,application/json" hidden>
-      <label class="check"><input id="bkAuto" type="checkbox"> Télécharger une sauvegarde à chaque fin de boucle</label>
+      <label class="check"><input id="bkCsv" type="checkbox" checked> Exporter le tableau (CSV) à chaque fin de boucle : tour 1, puis tours 1-2, puis tours 1-2-3…</label>
+      <p class="hint">Le fichier est téléchargé 30 secondes après la fin de chaque boucle, le temps de saisir les derniers dossards. Si le navigateur demande d'autoriser plusieurs téléchargements, acceptez.</p>
+      <label class="check"><input id="bkAuto" type="checkbox"> Télécharger aussi la sauvegarde complète (.json) à chaque fin de boucle</label>
       <div class="confirm" id="dConfirm" hidden>
         <span id="dConfirmText"></span>
         <button type="button" id="dConfirmYes">Remplacer</button>
@@ -427,6 +439,19 @@ input:disabled { opacity: .5; }
         </div>
       </div>
     </section>
+  </div>
+</div>
+
+<div class="modal" id="fin" role="dialog" aria-modal="true" aria-labelledby="finTitle" hidden>
+  <div class="modal-box">
+    <h2 id="finTitle">Course terminée</h2>
+    <div class="win" id="finWin"></div>
+    <p class="note" id="finNote"></p>
+    <div class="scroll"><table id="finTable"></table></div>
+    <div class="btnrow">
+      <button type="button" id="finExport">Exporter les finishers (CSV)</button>
+      <button type="button" id="finClose">Fermer</button>
+    </div>
   </div>
 </div>
 
@@ -1698,7 +1723,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   var KEY_RACE = 'chronoCourse.v2.race', KEY_ENT = 'chronoCourse.v2.entries.', KEY_CMD = 'chronoCourse.v2.cmd', KEY_META = 'chronoCourse.v2.meta';
   var GRACE = 20000; // un dossard saisi dans les 20 s après le début d'une boucle compte pour la boucle précédente s'il y manque
   var DEF = { id: null, started: false, running: false, finished: false, t0: 0, pausedElapsed: 0,
-              L: 3600000, loops: 24, redAt: 10, alertAt: 3, bibs: 150, loopKm: 6.706, remindAt: 5, sound: true, autoBackup: false, fb: '', rev: 0 };
+              L: 3600000, loops: 24, redAt: 10, alertAt: 3, bibs: 150, loopKm: 6.706, remindAt: 5, sound: true, autoBackup: false, autoCsv: true, fb: '', rev: 0 };
 
   var el = {};
   ['time', 'banner', 'laps', 'of', 'inLabel', 'inCount', 'elapsed', 'soundHint', 'fs',
@@ -1706,7 +1731,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
    'aNotice', 'aInfo', 'bibForm', 'bib', 'bibGo', 'bibOut', 'msg', 'pend', 'pendTitle', 'pendList', 'recent', 'gLap', 'gCount', 'gTot', 'grid',
    'rInfo', 'exRank', 'exList', 'exWide', 'exFallback', 'exText', 'exCopy', 'issues', 'mf', 'mfBib', 'mfLap', 'mfTime', 'mfMsg', 'tRank', 'tLaps', 'tBibs', 'rFilter',
    'dur', 'loops', 'bibs', 'loopKm', 'redAt', 'alertAt', 'remindAt', 'sound', 'test', 'testMsg', 'settingsHint',
-   'bkInfo', 'bkDownload', 'bkRestore', 'bkMerge', 'fRestore', 'fMerge', 'bkAuto', 'dConfirm', 'dConfirmText', 'dConfirmYes', 'dConfirmNo', 'dMsg',
+   'bkInfo', 'bkDownload', 'bkRestore', 'bkMerge', 'fRestore', 'fMerge', 'bkAuto', 'bkCsv', 'exFin', 'fin', 'finWin', 'finNote', 'finTable', 'finExport', 'finClose', 'finTitle', 'dConfirm', 'dConfirmText', 'dConfirmYes', 'dConfirmNo', 'dMsg',
    'fbPill', 'fbUrl', 'fbSave', 'fbStatus', 'devTime', 'linkDisp', 'copyDisp', 'qrDisp', 'linkBack', 'copyBack', 'qrBack']
     .forEach(function (id) { el[id] = $(id); });
   var modes = { affichage: $('v-affichage'), backroom: $('v-backroom') };
@@ -1959,6 +1984,86 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   }
   el.fbSave.addEventListener('click', fbSaveUrl);
 
+  /* ---------- fin de course: finishers et vainqueur ---------- */
+  /* Finisher = a fait toutes les boucles sans abandon. Vainqueur = meilleur temps moyen par boucle
+     (moyenne des temps de chaque boucle, mesurés depuis le départ de la boucle) parmi les finishers. */
+  function finishData() {
+    var B = buildResults(), n = R.loops, rows = [];
+    Object.keys(B.bibs).forEach(function (b) {
+      var laps = B.bibs[b], cnt = 0, sum = 0, best = Infinity, l, s;
+      for (l in laps) { cnt++; s = timeInLap(laps[l]); sum += s; if (s < best) best = s; }
+      rows.push({ bib: +b, laps: cnt, sum: sum, avg: sum / cnt, best: best, out: B.outs[b] });
+    });
+    var isFin = function (r) { return r.laps >= n && !(r.out && r.out <= n); };
+    var fin = rows.filter(isFin).sort(function (a, b) { return a.avg - b.avg || a.bib - b.bib; });
+    var others = rows.filter(function (r) { return !isFin(r); }).sort(function (a, b) { return b.laps - a.laps || a.avg - b.avg || a.bib - b.bib; });
+    return { fin: fin, others: others.slice(0, 10) };
+  }
+  function csvFin() {
+    var d = finishData(), out = ['rang;dossard;boucles;temps_moyen_par_boucle;meilleure_boucle;temps_cumule'];
+    d.fin.forEach(function (r, i) { out.push([i + 1, r.bib, r.laps, fmt(Math.round(r.avg)), fmt(Math.round(r.best)), fmt(Math.round(r.sum))].join(';')); });
+    return out.join('\r\n');
+  }
+  var finClosed = null, finSig = '', finWasOpen = false;
+  function finIsClosed() {
+    try { if (sessionStorage.getItem('chronoCourse.v2.fin.' + R.id) === '1') return true; } catch (e) {}
+    return finClosed === R.id;
+  }
+  function finClose() {
+    finClosed = R.id;
+    try { sessionStorage.setItem('chronoCourse.v2.fin.' + R.id, '1'); } catch (e) {}
+    finSig = ''; render();
+  }
+  function finOpen() {
+    finClosed = null;
+    try { sessionStorage.removeItem('chronoCourse.v2.fin.' + R.id); } catch (e) {}
+    finSig = ''; render();
+  }
+  function renderFin(c) {
+    var over = !!(R.started && R.id && c.done && c.n > 0);
+    el.exFin.disabled = !over;
+    var show = over && !finIsClosed() && Object.keys(entries).length > 0;
+    el.fin.hidden = !show;
+    if (!show) { finWasOpen = false; finSig = ''; return; }
+    var sig = [entVer, R.id, R.loops, R.L, mode].join('|');
+    if (sig === finSig) return;
+    finSig = sig;
+    var d = finishData(), h, rows;
+    el.finTitle.textContent = 'Course terminée · ' + d.fin.length + ' finisher' + (d.fin.length > 1 ? 's' : '');
+    if (d.fin.length) {
+      el.finWin.textContent = 'Vainqueur : dossard ' + d.fin[0].bib + ' · ' + fmt(Math.round(d.fin[0].avg)) + ' en moyenne par boucle';
+      el.finNote.textContent = 'Classement des finishers (' + R.loops + ' boucles) au meilleur temps moyen par boucle. Mis à jour en direct si des arrivées de la dernière boucle sont encore saisies.';
+      rows = d.fin;
+    } else {
+      el.finWin.textContent = 'Aucun finisher sur ' + R.loops + ' boucles';
+      el.finNote.textContent = 'Coureurs les plus avancés (boucles incomplètes) :';
+      rows = d.others;
+    }
+    h = '<thead><tr><th>Rang</th><th>Dossard</th><th>Boucles</th><th>Moyenne / boucle</th><th>Meilleure boucle</th><th>Temps cumulé</th></tr></thead><tbody>';
+    rows.forEach(function (r, i) {
+      h += '<tr><td' + (i === 0 && d.fin.length ? ' class="hl"' : '') + '>' + (i + 1) + '</td><td>' + r.bib + '</td><td>' + r.laps + '</td><td>' + fmt(Math.round(r.avg)) + '</td><td>' + fmt(Math.round(r.best)) + '</td><td>' + fmt(Math.round(r.sum)) + '</td></tr>';
+    });
+    el.finTable.innerHTML = h + '</tbody>';
+    el.finExport.hidden = mode !== 'backroom';
+    if (!finWasOpen) { finWasOpen = true; try { el.finClose.focus(); } catch (e) {} }
+  }
+  el.finClose.addEventListener('click', finClose);
+  el.exFin.addEventListener('click', finOpen);
+  el.finExport.addEventListener('click', function () { download('finishers-' + (R.id || 'course') + '.csv', csvFin(), 'text/csv;charset=utf-8', true); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !el.fin.hidden) finClose(); });
+
+  /* ---------- export CSV automatique par boucle (cumulé) ---------- */
+  function autoCsvCheck(c) {
+    if (mode !== 'backroom' || !R.autoCsv || !R.id || !R.started || !(R.running || R.finished)) return;
+    var done = Math.floor((rawElapsed() - 30000) / R.L);   // 30 s après la cloche: le temps de saisir les derniers dossards
+    if (c.n > 0 && done > c.n) done = c.n;
+    if (done < 1) return;
+    var k = 'chronoCourse.v2.exp.' + R.id, last = lsGet(k) || 0;
+    if (done <= last) return;
+    lsSet(k, done);
+    download('tableau-tour-' + ('0' + done).slice(-2) + '-' + R.id + '.csv', csvWide(done), 'text/csv;charset=utf-8', true);
+  }
+
   /* ---------- son (joué par l'onglet Affichage) ---------- */
   function ensureAudio() {
     if (!audio) {
@@ -2012,6 +2117,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   }
   function render() {
     var c = calc(rawElapsed()), remSec = Math.ceil(c.rem / 1000), p = phase(c, remSec);
+    renderFin(c);
     var paused = R.started && !R.running && !c.done;
     document.body.setAttribute('data-phase', mode === 'affichage' ? p : 'idle');
     document.body.setAttribute('data-paused', paused ? 'true' : 'false');
@@ -2074,7 +2180,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   function syncInputs() {
     var map = { dur: R.L / 60000, loops: R.loops, bibs: R.bibs, loopKm: R.loopKm, redAt: R.redAt, alertAt: R.alertAt, remindAt: R.remindAt };
     for (var k in map) if (document.activeElement !== el[k]) el[k].value = map[k];
-    el.sound.checked = !!R.sound; el.bkAuto.checked = !!R.autoBackup;
+    el.sound.checked = !!R.sound; el.bkAuto.checked = !!R.autoBackup; el.bkCsv.checked = !!R.autoCsv;
   }
 
   var aSig = '', cellsFor = 0;
@@ -2279,14 +2385,14 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     rows.forEach(function (e) { out.push([e.bib, e.lap, fmt(timeInLap(e)), fmt(e.t / 1000), clock(e.at)].join(';')); });
     return out.join('\r\n');
   }
-  function csvWide() {
-    var B = buildResults(), head = ['dossard', 'tours'], l;
-    for (l = 1; l <= B.maxLap; l++) head.push('T' + l);
+  function csvWide(cap) {
+    var B = buildResults(), top = cap || B.maxLap, head = ['dossard', 'tours'], l;
+    for (l = 1; l <= top; l++) head.push('T' + l);
     var out = [head.join(';')];
     Object.keys(B.bibs).map(Number).sort(function (a, b) { return a - b; }).forEach(function (b) {
       var n = 0, cells = [];
-      for (var lp = 1; lp <= B.maxLap; lp++) { var e = B.bibs[b][lp]; if (e) { n++; cells.push(fmt(timeInLap(e))); } else cells.push(''); }
-      out.push([b, n].concat(cells).join(';'));
+      for (var lp = 1; lp <= top; lp++) { var e = B.bibs[b][lp]; if (e) { n++; cells.push(fmt(timeInLap(e))); } else cells.push(''); }
+      if (n) out.push([b, n].concat(cells).join(';'));
     });
     return out.join('\r\n');
   }
@@ -2419,6 +2525,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     } catch (e) {}
   });
   el.sound.addEventListener('change', function () { commitRace({ sound: el.sound.checked }); render(); });
+  el.bkCsv.addEventListener('change', function () { commitRace({ autoCsv: el.bkCsv.checked }); render(); });
   el.bkAuto.addEventListener('change', function () { commitRace({ autoBackup: el.bkAuto.checked }); render(); });
   el.test.addEventListener('click', function () {
     lsSet(KEY_CMD, { type: 'sound', at: Date.now() });   // l'onglet Affichage ouvert dans ce navigateur joue le signal
@@ -2584,6 +2691,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   function tick() {
     fbConnect();
     var c = calc(rawElapsed());
+    autoCsvCheck(c);
     if (R.started && R.running) {
       if (c.done && mode === 'backroom') commitRace({ running: false, finished: true, pausedElapsed: c.total });
       if (mode === 'affichage' && R.sound) processSounds(Math.floor(c.E / 1000), c);
