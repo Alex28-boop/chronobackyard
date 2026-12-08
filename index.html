@@ -207,6 +207,15 @@ input:disabled { opacity: .5; }
 .modal-box h2 { margin: 0; font-size: clamp(1.4rem, 4vw, 2.2rem); color: var(--fg); }
 .win { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.6rem, 5vw, 3.2rem); line-height: 1.1; color: var(--alert); }
 .modal-box td.hl { color: var(--alert); font-weight: 700; }
+.shot { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 2px solid var(--late); border-radius: 10px; background: #2d1a06; color: var(--late); }
+.shot b { font-family: var(--font-display); font-size: 1.3rem; letter-spacing: .08em; text-transform: uppercase; }
+.shot .info { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.shotbtn { min-height: 48px; background: var(--late); color: #2a1500; border-color: var(--late); text-transform: uppercase; letter-spacing: .06em; }
+.shotbtn:hover { background: #ffb36b; }
+.shotbtn kbd { font: inherit; font-size: .75rem; opacity: .75; margin-left: 6px; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; }
+.bulkbody { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.bulkbody label { font-size: .85rem; color: var(--muted); }
+.bulkbody textarea, .bulkbody input[type="text"] { width: 100%; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; font: inherit; padding: 8px 10px; min-height: 46px; }
 @media (max-width: 800px) {
   .cols { grid-template-columns: minmax(0, 1fr); }
   .stat, .stat:last-child { text-align: left; }
@@ -268,6 +277,7 @@ input:disabled { opacity: .5; }
         <span class="status" id="status" aria-live="polite">Prêt</span>
         <span class="mini-sub" id="mCount"></span>
         <span class="pill late" id="mAlert" hidden></span>
+        <span class="pill late" id="shotPill" hidden></span>
         <span class="pill" id="bkPill"></span>
         <span class="pill" id="fbPill" hidden></span>
       </div>
@@ -295,8 +305,38 @@ input:disabled { opacity: .5; }
             <input id="bib" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="Dossard" enterkeyhint="done">
             <button class="go" id="bibGo" type="submit">Valider</button>
           </form>
-          <div><button type="button" class="mini-btn" id="bibOut">Ce dossard abandonne</button></div>
+          <div class="btnrow">
+            <button type="button" class="shotbtn" id="shotBtn">Coup de feu <kbd>F2</kbd></button>
+            <button type="button" class="mini-btn" id="bibOut">Ce dossard abandonne</button>
+          </div>
+          <div class="shot" id="shot" hidden>
+            <b>Heure figée</b>
+            <span class="info" id="shotInfo"></span>
+            <span class="note">Tous les dossards saisis ont cette heure. Pensez à relâcher une fois le groupe saisi.</span>
+            <div class="btnrow">
+              <button type="button" class="mini-btn" id="shotAgain">Nouveau coup de feu</button>
+              <button type="button" class="mini-btn" id="shotOff">Relâcher <kbd>F2</kbd></button>
+            </div>
+          </div>
           <div class="msg" id="msg" role="status" aria-live="polite"></div>
+          <details class="pend" id="bulk">
+            <summary>Saisie en masse</summary>
+            <div class="bulkbody">
+              <label for="bulkList">Dossards arrivés : séparés par des espaces ou des virgules, plages avec un tiret (ex. 1-40 52 60)</label>
+              <textarea id="bulkList" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+              <div class="btnrow"><button type="button" id="bulkGo">Valider cette liste</button></div>
+              <label for="bulkExcept">Tous les restants sont arrivés, sauf (vide = aucun absent) :</label>
+              <input id="bulkExcept" type="text" autocomplete="off" spellcheck="false" placeholder="ex. 12 45 70-72">
+              <div class="btnrow"><button type="button" id="bulkAll">Valider tous les restants sauf…</button></div>
+              <div class="confirm" id="bulkConfirm" hidden>
+                <span id="bulkConfirmText"></span>
+                <button type="button" id="bulkYes">Enregistrer</button>
+                <button type="button" id="bulkNo">Annuler</button>
+              </div>
+              <div class="msg" id="bulkMsg" role="status" aria-live="polite"></div>
+              <div><button type="button" class="mini-btn" id="bulkUndo" hidden>Annuler ce lot</button></div>
+            </div>
+          </details>
           <details class="pend" id="pend">
             <summary id="pendTitle">Pas encore arrivés</summary>
             <div class="chips" id="pendList"></div>
@@ -1727,7 +1767,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
 
   var el = {};
   ['time', 'banner', 'laps', 'of', 'inLabel', 'inCount', 'elapsed', 'soundHint', 'fs',
-   'openDisplay', 'mTime', 'mLap', 'status', 'mCount', 'mAlert', 'bkPill', 'controls', 'start', 'reset',
+   'openDisplay', 'mTime', 'mLap', 'status', 'mCount', 'mAlert', 'shotPill', 'shotBtn', 'shot', 'shotInfo', 'shotAgain', 'shotOff', 'bulk', 'bulkList', 'bulkGo', 'bulkExcept', 'bulkAll', 'bulkConfirm', 'bulkConfirmText', 'bulkYes', 'bulkNo', 'bulkMsg', 'bulkUndo', 'bkPill', 'controls', 'start', 'reset',
    'aNotice', 'aInfo', 'bibForm', 'bib', 'bibGo', 'bibOut', 'msg', 'pend', 'pendTitle', 'pendList', 'recent', 'gLap', 'gCount', 'gTot', 'grid',
    'rInfo', 'exRank', 'exList', 'exWide', 'exFallback', 'exText', 'exCopy', 'issues', 'mf', 'mfBib', 'mfLap', 'mfTime', 'mfMsg', 'tRank', 'tLaps', 'tBibs', 'rFilter',
    'dur', 'loops', 'bibs', 'loopKm', 'redAt', 'alertAt', 'remindAt', 'sound', 'test', 'testMsg', 'settingsHint',
@@ -1854,15 +1894,20 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   function logArrival(bib) {
     if (!R.started || !R.id) return { err: "La course n'a pas démarré." };
     if (!validBib(bib)) return { err: 'Dossard ' + bib + ' hors liste (1 à ' + R.bibs + ').' };
-    var E = rawElapsed(), c = calc(E), idx = c.idx, lap = idx + 1;
-    if (idx > 0 && E - idx * R.L < GRACE && !active(idx, bib)) lap = idx;   // saisi juste après la cloche
+    var now = Date.now(), lap, tt, g = 0, graced = false;
+    if (shot) { lap = shot.lap; tt = shot.t; g = 1; }   // heure figée par le coup de feu
+    else {
+      var E = rawElapsed(), c = calc(E), idx = c.idx;
+      lap = idx + 1; tt = E;
+      if (idx > 0 && E - idx * R.L < GRACE && !active(idx, bib)) { lap = idx; graced = true; }   // saisi juste après la cloche
+    }
     var ex = active(lap, bib);
     if (ex) return { dup: ex };
-    var now = Date.now();
-    var e = { lap: lap, bib: bib, t: E, at: now, u: now, v: 0 };
+    var e = { lap: lap, bib: bib, t: tt, at: g ? R.t0 + tt : now, u: now, v: 0 };
+    if (g) e.g = 1;
     entries[lap + ':' + bib] = e; entVer++;
     persistEntries();
-    return { ok: e, graced: lap !== idx + 1 };
+    return { ok: e, graced: graced };
   }
   function logAbandon(bib) {
     if (!R.started || !R.id) return { err: "La course n'a pas démarré." };
@@ -1894,6 +1939,14 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     entries[lap + ':' + bib] = { lap: lap, bib: bib, t: t, at: R.t0 + t, u: now, v: 0, m: 1 };
     entVer++; persistEntries();
     return { ok: true };
+  }
+  function setVoidMany(keys, v) {
+    var now = Date.now();
+    keys.forEach(function (key) {
+      var cur = entries[key]; if (!cur) return;
+      entries[key] = Object.assign({}, cur, { v: v ? 1 : 0, u: Math.max(now, cur.u + 1) });
+    });
+    entVer++; persistEntries();
   }
   function setVoid(key, v) {
     var cur = entries[key]; if (!cur) return;
@@ -2064,6 +2117,124 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     download('tableau-tour-' + ('0' + done).slice(-2) + '-' + R.id + '.csv', csvWide(done), 'text/csv;charset=utf-8', true);
   }
 
+  /* ---------- coup de feu: heure figée, et saisie en masse ---------- */
+  var KEY_SHOT = 'chronoCourse.v2.shot', SHOT_GRACE = 45000, SHOT_MAX = 300000;
+  var shot = null, lastBatch = [], pendingBatch = null;
+  function shotPress() {
+    if (!R.started || !R.id) { setMsg("La course n'a pas démarré.", 'bad'); return; }
+    var E = rawElapsed(), c = calc(E), idx = c.idx, lap = idx + 1, tt = c.E;
+    if (idx > 0 && c.E - idx * R.L < SHOT_GRACE) { lap = idx; tt = idx * R.L; }   // appui juste après la cloche: le groupe est celui de la boucle qui vient de finir
+    shot = { id: R.id, lap: lap, t: tt, at: Date.now() };
+    lsSet(KEY_SHOT, shot); aSig = '';
+    setMsg('Heure figée : boucle ' + lap + ' · ' + fmt(timeInLap({ lap: lap, t: tt })) + '.', 'warn');
+    render();
+  }
+  function shotRelease(msg) {
+    if (!shot) return;
+    shot = null; lsSet(KEY_SHOT, null); aSig = '';
+    if (msg) setMsg(msg, 'warn'); else setMsg('Heure relâchée : saisie normale.', 'ok');
+    render();
+  }
+  function shotToggle() { if (shot) shotRelease(); else shotPress(); }
+  function shotTick() {
+    if (!shot) return;
+    if (shot.id !== R.id) { shot = null; lsSet(KEY_SHOT, null); return; }
+    if (Date.now() - shot.at > SHOT_MAX) shotRelease('Heure figée relâchée automatiquement après 5 minutes.');
+  }
+  function renderShot() {
+    el.shot.hidden = !shot; el.shotBtn.hidden = !!shot; el.shotPill.hidden = !shot;
+    if (!shot) return;
+    var left = Math.max(0, Math.ceil((SHOT_MAX - (Date.now() - shot.at)) / 1000));
+    var info = 'Boucle ' + shot.lap + ' · ' + fmt(timeInLap({ lap: shot.lap, t: shot.t })) + ' · relâche auto dans ' + fmt(left);
+    el.shotInfo.textContent = info;
+    el.shotPill.textContent = 'Heure figée ' + fmt(timeInLap({ lap: shot.lap, t: shot.t }));
+  }
+  /* liste de dossards: "12 45 7", "1-40", virgules acceptées */
+  function parseBibs(str) {
+    var seen = {}, bibs = [], bad = [];
+    String(str).split(/[\s,;]+/).forEach(function (tok) {
+      if (!tok) return;
+      var m = /^(\d{1,3})$/.exec(tok), r = /^(\d{1,3})-(\d{1,3})$/.exec(tok), a, b, i;
+      if (m) { a = b = +m[1]; } else if (r) { a = +r[1]; b = +r[2]; if (a > b) { bad.push(tok); return; } } else { bad.push(tok); return; }
+      for (i = a; i <= b; i++) if (!seen[i]) { seen[i] = 1; bibs.push(i); }
+    });
+    return { bibs: bibs, bad: bad };
+  }
+  function batchCtx() {
+    if (shot) return { lap: shot.lap, t: shot.t, g: 1, fig: true };
+    var E = rawElapsed(), c = calc(E), idx = c.idx, lap = idx + 1;
+    if (idx > 0 && E - idx * R.L < GRACE && lapState(idx).pending.length) lap = idx;
+    return { lap: lap, t: E, g: 0, fig: false };
+  }
+  function ctxLabel(x) { return 'boucle ' + x.lap + ' · ' + fmt(timeInLap({ lap: x.lap, t: x.t })) + (x.fig ? ' (heure figée)' : ' (heure actuelle)'); }
+  function applyBatch(bibs, x) {
+    var now = Date.now(), res = { added: [], dup: [], out: [], keys: [] };
+    bibs.forEach(function (b) {
+      if (!validBib(b)) { res.out.push(b); return; }
+      if (active(x.lap, b)) { res.dup.push(b); return; }
+      var key = x.lap + ':' + b;
+      entries[key] = { lap: x.lap, bib: b, t: x.t, at: x.fig ? R.t0 + x.t : now, u: now, v: 0, g: 1 };
+      res.added.push(b); res.keys.push(key);
+    });
+    if (res.keys.length) { entVer++; persistEntries(); }
+    return res;
+  }
+  function bulkSay(text, kind) { el.bulkMsg.className = 'msg ' + (kind || ''); el.bulkMsg.textContent = text; }
+  function summarize(res, x, bad) {
+    var s = res.added.length + ' arrivée' + (res.added.length > 1 ? 's' : '') + ' enregistrée' + (res.added.length > 1 ? 's' : '') + ' · ' + ctxLabel(x) + '.';
+    if (res.dup.length) s += ' Déjà présents : ' + res.dup.length + ' (' + res.dup.slice(0, 12).join(', ') + (res.dup.length > 12 ? '…' : '') + ').';
+    if (res.out.length) s += ' Hors liste : ' + res.out.slice(0, 12).join(', ') + '.';
+    if (bad && bad.length) s += ' Non compris : ' + bad.slice(0, 6).join(', ') + '.';
+    return s;
+  }
+  function showUndo(keys) { lastBatch = keys; el.bulkUndo.hidden = !keys.length; el.bulkUndo.textContent = 'Annuler ce lot (' + keys.length + ')'; }
+  function bulkList() {
+    if (!R.started || !R.id) { bulkSay("La course n'a pas démarré.", 'bad'); return; }
+    var p = parseBibs(el.bulkList.value);
+    if (!p.bibs.length) { bulkSay(p.bad.length ? 'Non compris : ' + p.bad.slice(0, 6).join(', ') + '.' : 'Saisissez au moins un dossard.', 'bad'); return; }
+    var x = batchCtx(), res = applyBatch(p.bibs, x);
+    bulkSay(summarize(res, x, p.bad), res.added.length ? 'ok' : 'warn');
+    showUndo(res.keys);
+    if (res.added.length && !p.bad.length) el.bulkList.value = '';
+    render();
+  }
+  function allCandidates(x, except) {
+    var S = lapState(x.lap), ex = {};
+    except.forEach(function (b) { ex[b] = 1; });
+    return { list: S.pending.filter(function (b) { return !ex[b]; }), absent: S.pending.filter(function (b) { return ex[b]; }), total: S.pending.length };
+  }
+  function bulkAll() {
+    if (!R.started || !R.id) { bulkSay("La course n'a pas démarré.", 'bad'); return; }
+    var p = parseBibs(el.bulkExcept.value);
+    if (p.bad.length) { bulkSay('Non compris dans la liste des absents : ' + p.bad.slice(0, 6).join(', ') + '.', 'bad'); return; }
+    var x = batchCtx(), cand = allCandidates(x, p.bibs);
+    if (!cand.list.length) { bulkSay('Aucun dossard à enregistrer pour la boucle ' + x.lap + '.', 'warn'); return; }
+    pendingBatch = true;
+    el.bulkConfirmText.textContent = 'Enregistrer ' + cand.list.length + ' arrivées · ' + ctxLabel(x) + ' ? '
+      + (p.bibs.length ? 'Restent absents : ' + cand.absent.length + (cand.absent.length ? ' (' + cand.absent.slice(0, 12).join(', ') + (cand.absent.length > 12 ? '…' : '') + ')' : '') + '.' : 'Aucun absent indiqué.');
+    el.bulkConfirm.hidden = false; bulkSay('');
+  }
+  function bulkYes() {
+    var p = parseBibs(el.bulkExcept.value), x = batchCtx(), cand = allCandidates(x, p.bibs);
+    var res = applyBatch(cand.list, x);
+    el.bulkConfirm.hidden = true; pendingBatch = null;
+    bulkSay(summarize(res, x, null) + ' Absents : ' + cand.absent.length + '.', res.added.length ? 'ok' : 'warn');
+    showUndo(res.keys); el.bulkExcept.value = ''; render();
+  }
+  el.shotBtn.addEventListener('click', shotPress);
+  el.shotAgain.addEventListener('click', shotPress);
+  el.shotOff.addEventListener('click', function () { shotRelease(); });
+  el.bulkGo.addEventListener('click', bulkList);
+  el.bulkAll.addEventListener('click', bulkAll);
+  el.bulkYes.addEventListener('click', bulkYes);
+  el.bulkNo.addEventListener('click', function () { el.bulkConfirm.hidden = true; pendingBatch = null; });
+  el.bulkUndo.addEventListener('click', function () {
+    setVoidMany(lastBatch, true); bulkSay(lastBatch.length + ' arrivée' + (lastBatch.length > 1 ? 's' : '') + ' annulée' + (lastBatch.length > 1 ? 's' : '') + '.', 'warn'); showUndo([]); render();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'F2' && mode === 'backroom' && tab === 'arrivees') { ev.preventDefault(); shotToggle(); }
+  });
+
   /* ---------- son (joué par l'onglet Affichage) ---------- */
   function ensureAudio() {
     if (!audio) {
@@ -2154,6 +2325,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     el.mTime.className = 'mini-time' + ((p === 'red' || p === 'final') ? ' warn' : '');
     el.mLap.textContent = R.started ? 'Boucle ' + no + (c.n > 0 ? ' / ' + c.n : '') + (paused ? ' · pause' : '') : 'Course non démarrée';
     el.mCount.textContent = S ? S.arrived + ' / ' + S.count + ' arrivés' : '';
+    if (shot) renderShot(); else el.shotPill.hidden = true;
     el.mAlert.hidden = !late;
     el.mAlert.textContent = late + ' pas encore revenu' + (late > 1 ? 's' : '');
     var st;
@@ -2186,6 +2358,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   var aSig = '', cellsFor = 0;
   function renderArrivals(c, remSec) {
     var no = currentLap(c), S = R.started ? lapState(no) : null, rem = !!(S && reminderOn(c, remSec));
+    renderShot();
     el.aNotice.textContent = R.started ? '' : "La course n'a pas démarré. Les arrivées s'enregistrent dès le départ.";
     el.aNotice.hidden = R.started;
     var info = '';
@@ -2223,14 +2396,14 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     el.pendList.innerHTML = ph || '<span class="note">Tout le monde est arrivé.</span>';
     var list = [];
     for (var k in entries) list.push(entries[k]);
-    list.sort(function (a, b) { return b.at - a.at; });
+    list.sort(function (a, b) { return b.u - a.u; });
     el.recent.textContent = '';
     list.slice(0, 8).forEach(function (e) {
       var li = document.createElement('li'); li.className = (e.v ? 'void ' : '') + (e.x ? 'x' : '');
       var bb = document.createElement('span'); bb.className = 'b'; bb.textContent = '#' + e.bib;
       var dd = document.createElement('span'); dd.className = 'd';
       dd.textContent = e.x ? 'abandon · boucle ' + e.lap + ' · ' + clock(e.at)
-                           : 'boucle ' + e.lap + ' · ' + fmt(timeInLap(e)) + ' · ' + clock(e.at) + (e.m ? ' · manuel' : '');
+                           : 'boucle ' + e.lap + ' · ' + fmt(timeInLap(e)) + ' · ' + clock(e.at) + (e.m ? ' · manuel' : (e.g ? ' · groupé' : ''));
       var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'mini-btn';
       bt.textContent = e.v ? 'Rétablir' : 'Annuler';
       bt.setAttribute('data-key', e.x ? 'x:' + e.bib : e.lap + ':' + e.bib); bt.setAttribute('data-act', e.v ? 'restore' : 'void');
@@ -2253,7 +2426,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     var r = logArrival(bib);
     if (r.err) setMsg(r.err, 'bad');
     else if (r.dup) setMsg('#' + bib + ' est déjà enregistré : boucle ' + r.dup.lap + ' à ' + fmt(timeInLap(r.dup)) + '.', 'warn');
-    else setMsg('Enregistré · #' + bib + ' · boucle ' + r.ok.lap + ' · ' + fmt(timeInLap(r.ok)) + (r.graced ? ' (boucle précédente)' : ''), 'ok', r.ok.lap + ':' + bib);
+    else setMsg('Enregistré · #' + bib + ' · boucle ' + r.ok.lap + ' · ' + fmt(timeInLap(r.ok)) + (r.graced ? ' (boucle précédente)' : '') + (r.ok.g ? ' (heure figée)' : ''), 'ok', r.ok.lap + ':' + bib);
     render();
   }
   function handleAbandon(bib) {
@@ -2509,6 +2682,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   }
   function resetAll() {
     disarmPause();
+    shot = null; lsSet(KEY_SHOT, null);
     commitRace({ id: null, started: false, running: false, finished: false, t0: 0, pausedElapsed: 0 });
     aSig = ''; rSig = ''; render();
   }
@@ -2690,6 +2864,7 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
   /* ---------- boucle de temps ---------- */
   function tick() {
     fbConnect();
+    shotTick();
     var c = calc(rawElapsed());
     autoCsvCheck(c);
     if (R.started && R.running) {
@@ -2738,6 +2913,8 @@ window.__QR=M["index"];window.__QRL=M["QRErrorCorrectLevel"];})();
     if (R.id) entries = lsGet(KEY_ENT + R.id) || {};
     var mt = lsGet(KEY_META); if (mt) meta = mt;
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}   // demande au navigateur de ne pas effacer les données
+    var sh = lsGet(KEY_SHOT);
+    if (sh && sh.id === R.id && Date.now() - sh.at < SHOT_MAX) shot = sh;
     syncInputs();
     try { el.openDisplay.href = location.href.split('#')[0] + '#affichage'; } catch (e) {}
     var h = parseHash();
